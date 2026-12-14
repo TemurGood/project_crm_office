@@ -1,0 +1,60 @@
+import "server-only";
+
+import Database from "better-sqlite3";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import fs from "node:fs";
+import path from "node:path";
+
+import * as schema from "@/db/schema";
+import { seedIfEmpty } from "@/db/seed";
+
+const globalForDb = globalThis as { __officeDb?: OfficeDatabase };
+
+export type OfficeDatabase = ReturnType<typeof drizzle<typeof schema>>;
+
+function createDatabase() {
+  const directory = path.join(process.cwd(), "data");
+  fs.mkdirSync(directory, { recursive: true });
+
+  const sqlite = new Database(path.join(directory, "office.db"));
+  sqlite.pragma("journal_mode = WAL");
+  sqlite.pragma("foreign_keys = ON");
+  sqlite.pragma("busy_timeout = 5000");
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS desks (
+      id TEXT PRIMARY KEY NOT NULL,
+      label TEXT NOT NULL,
+      x REAL NOT NULL,
+      y REAL NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS employees (
+      id TEXT PRIMARY KEY NOT NULL,
+      full_name TEXT NOT NULL,
+      job_title TEXT NOT NULL,
+      login TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL,
+      desk_id TEXT REFERENCES desks(id)
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS employees_login_unique ON employees(login);
+    CREATE UNIQUE INDEX IF NOT EXISTS employees_desk_unique ON employees(desk_id);
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      id TEXT PRIMARY KEY NOT NULL,
+      employee_id TEXT NOT NULL REFERENCES employees(id),
+      expires_at INTEGER NOT NULL
+    );
+  `);
+
+  return drizzle(sqlite, { schema });
+}
+
+export async function getDb() {
+  if (!globalForDb.__officeDb) {
+    globalForDb.__officeDb = createDatabase();
+    await seedIfEmpty(globalForDb.__officeDb);
+  }
+  return globalForDb.__officeDb;
+}

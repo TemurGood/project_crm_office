@@ -1,0 +1,38 @@
+{
+  "login": {
+    "kicker": "Veb-studiya",
+    "title": "Ofis",
+    "lead": "Ofisning ichki sayti: kim ishlaydi va qaysi joyda o'tiradi.",
+    "login": "Login",
+    "password": "Parol",
+    "submit": "Kirish",
+    "pending": "Kirilmoqda…",
+    "error": "Login yoki parol noto‘g‘ri"
+  },
+  "employees": {
+    "title": "Xodimlar",
+    "signedIn": "Siz kirdingiz:",
+    "logout": "Chiqish",
+    "name": "Ism",
+    "job": "Lavozim",
+    "login": "Login",
+    "desk": "Ish joyi",
+    "roleAdmin": "Admin",
+    "roleEmployee": "Xodim",
+    "add": "Yangi xodim",
+    "edit": "O'zgartirish",
+    "save": "Saqlash",
+    "saving": "Saqlanmoqda…",
+    "cancel": "Bekor qilish",
+    "password": "Parol",
+    "passwordHint": "Parolni o'zgartirmasangiz, bo'sh qoldiring",
+    "passwordCreate": "Kamida 8 ta belgi",
+    "noDesk": "Joysiz",
+    "deskPrefix": "Joy",
+    "occupied": "band",
+    "deskTaken": "Bu joy band",
+    "loginTaken": "Bunday login bor",
+    "invalid": "Maydonlarni tekshiring",
+    "forbidden": "Buni faqat admin qila oladi"
+  }
+}
