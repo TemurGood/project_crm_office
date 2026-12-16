@@ -1,9 +1,10 @@
 import "server-only";
 
 import bcrypt from "bcryptjs";
+import { eq } from "drizzle-orm";
 
 import type { OfficeDatabase } from "@/db";
-import { clients, desks, employees, requests } from "@/db/schema";
+import { clients, desks, employees, floorPlan, requests, zones } from "@/db/schema";
 
 const PLACES = [
   { id: "desk-1", label: "1", x: 18, y: 22 },
@@ -178,6 +179,74 @@ const TASHKENT_REQUESTS = [
     dueOn: "2026-12-30",
   },
 ] as const;
+
+function randomBetween(seed: { value: number }) {
+  seed.value = (seed.value * 1664525 + 1013904223) % 4294967296;
+  return seed.value / 4294967296;
+}
+
+export function ensureFloor(db: OfficeDatabase) {
+  const ready = db.select({ id: floorPlan.id }).from(floorPlan).get();
+  if (ready) return;
+
+  const seed = { value: Date.now() % 4294967296 };
+  const jitter = (base: number, spread: number) => {
+    const next = base + (randomBetween(seed) - 0.5) * spread;
+    return Math.round(Math.min(96, Math.max(4, next)) * 10) / 10;
+  };
+
+  const zoneRows = [
+    { id: "zone-server", kind: "server" as const, x: jitter(4, 2), y: jitter(5, 2), width: 16, height: 16 },
+    { id: "zone-lounge", kind: "lounge" as const, x: jitter(24, 2), y: jitter(5, 2), width: 20, height: 18 },
+    { id: "zone-meeting", kind: "meeting" as const, x: jitter(68, 3), y: jitter(5, 2), width: 26, height: 26 },
+    { id: "zone-kitchen", kind: "kitchen" as const, x: jitter(4, 2), y: jitter(40, 3), width: 22, height: 24 },
+    { id: "zone-reception", kind: "reception" as const, x: jitter(4, 2), y: jitter(72, 2), width: 26, height: 22 },
+    { id: "zone-restroom", kind: "restroom" as const, x: jitter(74, 2), y: jitter(74, 2), width: 20, height: 20 },
+  ];
+
+  const spots = [
+    [34, 42],
+    [50, 42],
+    [66, 42],
+    [82, 42],
+    [34, 58],
+    [50, 58],
+    [66, 58],
+    [82, 58],
+    [42, 74],
+    [58, 74],
+    [50, 28],
+  ];
+
+  db.transaction((tx) => {
+    spots.forEach(([x, y], index) => {
+      const number = index + 1;
+      const desk = {
+        id: `desk-${number}`,
+        label: String(number),
+        computerLabel: `ПК-${String(number).padStart(2, "0")}`,
+        x: jitter(x, 2.4),
+        y: jitter(y, 2.4),
+      };
+      const existing = tx.select({ id: desks.id }).from(desks).where(eq(desks.id, desk.id)).get();
+      if (existing) {
+        tx.update(desks)
+          .set({
+            label: desk.label,
+            computerLabel: desk.computerLabel,
+            x: desk.x,
+            y: desk.y,
+          })
+          .where(eq(desks.id, desk.id))
+          .run();
+      } else {
+        tx.insert(desks).values(desk).run();
+      }
+    });
+    tx.insert(zones).values(zoneRows).run();
+    tx.insert(floorPlan).values({ id: "main", mime: null, image: null, updatedAt: Date.now() }).run();
+  });
+}
 
 export function seedWork(db: OfficeDatabase) {
   const existing = db.select({ id: clients.id }).from(clients).get();

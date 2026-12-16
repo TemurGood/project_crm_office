@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/employees", key: "employees" },
   { href: "/clients", key: "clients" },
   { href: "/requests", key: "requests" },
+  { href: "/office", key: "office" },
 ] as const;
 
 export async function OfficeFrame({
@@ -46,7 +47,7 @@ export async function OfficeFrame({
         </div>
       </header>
       <nav className="mb-8 flex flex-wrap gap-2">
-        {LINKS.map((link) => (
+        {LINKS.filter((link) => link.key !== "office" || user.role === "admin").map((link) => (
           <Link
             key={link.href}
             href={link.href}

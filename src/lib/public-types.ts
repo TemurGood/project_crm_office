@@ -1,3 +1,7 @@
+export const zoneKinds = ["reception", "kitchen", "meeting", "restroom", "server", "lounge"] as const;
+
+export type ZoneKind = (typeof zoneKinds)[number];
+
 export const requestStatuses = ["new", "assigned", "in_progress", "done"] as const;
 
 export type RequestStatus = (typeof requestStatuses)[number];

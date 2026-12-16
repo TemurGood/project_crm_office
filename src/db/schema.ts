@@ -1,10 +1,29 @@
-import { integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { blob, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const desks = sqliteTable("desks", {
   id: text("id").primaryKey(),
   label: text("label").notNull(),
+  computerLabel: text("computer_label").notNull().default(""),
   x: real("x").notNull(),
   y: real("y").notNull(),
+});
+
+export const zones = sqliteTable("zones", {
+  id: text("id").primaryKey(),
+  kind: text("kind", {
+    enum: ["reception", "kitchen", "meeting", "restroom", "server", "lounge"],
+  }).notNull(),
+  x: real("x").notNull(),
+  y: real("y").notNull(),
+  width: real("width").notNull(),
+  height: real("height").notNull(),
+});
+
+export const floorPlan = sqliteTable("floor_plan", {
+  id: text("id").primaryKey(),
+  mime: text("mime"),
+  image: blob("image", { mode: "buffer" }),
+  updatedAt: integer("updated_at").notNull(),
 });
 
 export const employees = sqliteTable(

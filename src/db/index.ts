@@ -6,9 +6,10 @@ import fs from "node:fs";
 import path from "node:path";
 
 import * as schema from "@/db/schema";
-import { seedIfEmpty, seedWork } from "@/db/seed";
+import { ensureFloor, seedIfEmpty, seedWork } from "@/db/seed";
 
-const globalForDb = globalThis as { __officeDb?: OfficeDatabase };
+const SCHEMA_VERSION = 2;
+const globalForDb = globalThis as { __officeDb?: OfficeDatabase; __officeSchema?: number };
 
 export type OfficeDatabase = ReturnType<typeof drizzle<typeof schema>>;
 
@@ -24,6 +25,7 @@ function createDatabase() {
     CREATE TABLE IF NOT EXISTS desks (
       id TEXT PRIMARY KEY NOT NULL,
       label TEXT NOT NULL,
+      computer_label TEXT NOT NULL DEFAULT '',
       x REAL NOT NULL,
       y REAL NOT NULL
     );
@@ -64,16 +66,39 @@ function createDatabase() {
       assignee_id TEXT REFERENCES employees(id),
       due_on TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS zones (
+      id TEXT PRIMARY KEY NOT NULL,
+      kind TEXT NOT NULL,
+      x REAL NOT NULL,
+      y REAL NOT NULL,
+      width REAL NOT NULL,
+      height REAL NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS floor_plan (
+      id TEXT PRIMARY KEY NOT NULL,
+      mime TEXT,
+      image BLOB,
+      updated_at INTEGER NOT NULL
+    );
   `);
+
+  const deskColumns = sqlite.prepare("PRAGMA table_info(desks)").all() as { name: string }[];
+  if (!deskColumns.some((column) => column.name === "computer_label")) {
+    sqlite.exec("ALTER TABLE desks ADD COLUMN computer_label TEXT NOT NULL DEFAULT ''");
+  }
 
   return drizzle(sqlite, { schema });
 }
 
 export async function getDb() {
-  if (!globalForDb.__officeDb) {
+  if (!globalForDb.__officeDb || globalForDb.__officeSchema !== SCHEMA_VERSION) {
     globalForDb.__officeDb = createDatabase();
+    globalForDb.__officeSchema = SCHEMA_VERSION;
     await seedIfEmpty(globalForDb.__officeDb);
     seedWork(globalForDb.__officeDb);
+    ensureFloor(globalForDb.__officeDb);
   }
   return globalForDb.__officeDb;
 }

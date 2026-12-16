@@ -38,7 +38,8 @@
   "nav": {
     "employees": "Xodimlar",
     "clients": "Mijozlar",
-    "requests": "Arizalar"
+    "requests": "Arizalar",
+    "office": "Ofis rejasi"
   },
   "clients": {
     "title": "Mijozlar",
@@ -77,6 +78,35 @@
       "assigned": "Tayinlangan",
       "in_progress": "Ishda",
       "done": "Bajarilgan"
+    }
+  },
+  "office": {
+    "title": "Ofis rejasi",
+    "upload": "Reja rasmi",
+    "uploading": "Yuklanmoqda…",
+    "fileError": "JPG, PNG yoki WebP, 8 MB gacha",
+    "place": "Joy",
+    "draw": "Zona",
+    "desk": "Joy raqami",
+    "computer": "Kompyuter",
+    "employee": "Xodim",
+    "nobody": "Hech kim",
+    "save": "Saqlash",
+    "saving": "Saqlanmoqda…",
+    "remove": "Olib tashlash",
+    "clickHint": "Rejani bosing — joy qo'yiladi. Belgini surish mumkin.",
+    "dragHint": "To'rtburchak chizish uchun bosib torting.",
+    "generated": "Reja chizilgan, o'z rasmingizni yuklash mumkin",
+    "invalid": "Joy raqami va kompyuterni tekshiring, masalan ПК-01",
+    "taken": "Bunday joy yoki kompyuter raqami bor",
+    "forbidden": "Buni faqat admin qila oladi",
+    "zones": {
+      "reception": "Qabulxona",
+      "kitchen": "Oshxona",
+      "meeting": "Majlisxona",
+      "restroom": "Hojatxona",
+      "server": "Server xonasi",
+      "lounge": "Dam olish"
     }
   }
 }
