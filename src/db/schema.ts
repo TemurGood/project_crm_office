@@ -24,6 +24,26 @@ export const employees = sqliteTable(
   ],
 );
 
+export const clients = sqliteTable("clients", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  phone: text("phone").notNull(),
+  address: text("address").notNull(),
+  latitude: real("latitude").notNull(),
+  longitude: real("longitude").notNull(),
+});
+
+export const requests = sqliteTable("requests", {
+  id: text("id").primaryKey(),
+  clientId: text("client_id")
+    .notNull()
+    .references(() => clients.id),
+  description: text("description").notNull(),
+  status: text("status", { enum: ["new", "assigned", "in_progress", "done"] }).notNull(),
+  assigneeId: text("assignee_id").references(() => employees.id),
+  dueOn: text("due_on").notNull(),
+});
+
 export const sessions = sqliteTable("sessions", {
   id: text("id").primaryKey(),
   employeeId: text("employee_id")

@@ -34,5 +34,49 @@
     "loginTaken": "Bunday login bor",
     "invalid": "Maydonlarni tekshiring",
     "forbidden": "Buni faqat admin qila oladi"
+  },
+  "nav": {
+    "employees": "Xodimlar",
+    "clients": "Mijozlar",
+    "requests": "Arizalar"
+  },
+  "clients": {
+    "title": "Mijozlar",
+    "lead": "Toshkentdagi o'ylab topilgan mijozlar. Nuqta — manzil.",
+    "add": "Yangi mijoz",
+    "back": "Ro'yxatga",
+    "name": "Ism",
+    "phone": "Telefon",
+    "address": "Manzil",
+    "mapHint": "Manzilni qo'yish uchun xaritani bosing.",
+    "save": "Saqlash",
+    "saving": "Saqlanmoqda…",
+    "invalid": "Ism, +998 telefon va xaritadagi nuqtani tekshiring",
+    "forbidden": "Buni faqat admin qila oladi"
+  },
+  "requests": {
+    "title": "Arizalar",
+    "add": "Yangi ariza",
+    "back": "Ro'yxatga",
+    "all": "Barchasi",
+    "client": "Mijoz",
+    "description": "Tavsif",
+    "due": "Muddat",
+    "assignee": "Kim javobgar",
+    "nobody": "Tayinlanmagan",
+    "assign": "Tayinlash",
+    "status": "Holat",
+    "save": "Saqlash",
+    "saving": "Saqlanmoqda…",
+    "empty": "Bunday ariza yo'q",
+    "invalid": "Maydonlarni tekshiring",
+    "forbidden": "Buni faqat admin qila oladi",
+    "needsAssignee": "Avval xodimni tayinlang",
+    "statuses": {
+      "new": "Yangi",
+      "assigned": "Tayinlangan",
+      "in_progress": "Ishda",
+      "done": "Bajarilgan"
+    }
   }
 }

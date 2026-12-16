@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import * as schema from "@/db/schema";
-import { seedIfEmpty } from "@/db/seed";
+import { seedIfEmpty, seedWork } from "@/db/seed";
 
 const globalForDb = globalThis as { __officeDb?: OfficeDatabase };
 
@@ -46,6 +46,24 @@ function createDatabase() {
       employee_id TEXT NOT NULL REFERENCES employees(id),
       expires_at INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS clients (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      address TEXT NOT NULL,
+      latitude REAL NOT NULL,
+      longitude REAL NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS requests (
+      id TEXT PRIMARY KEY NOT NULL,
+      client_id TEXT NOT NULL REFERENCES clients(id),
+      description TEXT NOT NULL,
+      status TEXT NOT NULL,
+      assignee_id TEXT REFERENCES employees(id),
+      due_on TEXT NOT NULL
+    );
   `);
 
   return drizzle(sqlite, { schema });
@@ -55,6 +73,7 @@ export async function getDb() {
   if (!globalForDb.__officeDb) {
     globalForDb.__officeDb = createDatabase();
     await seedIfEmpty(globalForDb.__officeDb);
+    seedWork(globalForDb.__officeDb);
   }
   return globalForDb.__officeDb;
 }

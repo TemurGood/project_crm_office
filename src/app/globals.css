@@ -38,3 +38,18 @@ select {
   outline: 2px solid var(--moss);
   outline-offset: 3px;
 }
+
+.office-pin {
+  background: transparent;
+  border: 0;
+}
+
+.office-pin span {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 2px solid white;
+  border-radius: 999px;
+  background: var(--persimmon);
+  box-shadow: 0 2px 8px rgb(20 34 28 / 0.35);
+}

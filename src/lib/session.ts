@@ -2,6 +2,7 @@ import "server-only";
 
 import { eq } from "drizzle-orm";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { randomBytes } from "node:crypto";
 
 import { getDb } from "@/db";
@@ -20,6 +21,7 @@ export type CurrentUser = {
 };
 
 export async function getCurrentUser(): Promise<CurrentUser | null> {
+  await connection();
   const jar = await cookies();
   const sessionId = jar.get(COOKIE)?.value;
   if (!sessionId) return null;

@@ -1,4 +1,31 @@
+export const requestStatuses = ["new", "assigned", "in_progress", "done"] as const;
+
+export type RequestStatus = (typeof requestStatuses)[number];
+
 export type Role = "admin" | "employee";
+
+export type ClientRow = {
+  id: string;
+  name: string;
+  phone: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+};
+
+export type RequestRow = {
+  id: string;
+  clientId: string;
+  clientName: string;
+  address: string;
+  description: string;
+  status: RequestStatus;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  dueOn: string;
+};
+
+export type PersonOption = { id: string; fullName: string };
 
 export type PublicEmployee = {
   id: string;
