@@ -1,16 +1,14 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { CityMap } from "@/components/city-map";
 import { OfficeFrame } from "@/components/office-frame";
-import { getCurrentUser } from "@/lib/session";
+import { openForStaff } from "@/lib/attendance";
 import { listClients } from "@/lib/work";
 
 async function ClientsScreen() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  const user = await openForStaff();
 
   const [clients, t] = await Promise.all([listClients(), getTranslations("clients")]);
 

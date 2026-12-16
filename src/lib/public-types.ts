@@ -39,6 +39,8 @@ export type PublicEmployee = {
   role: Role;
   deskId: string | null;
   deskLabel: string | null;
+  presence: "off" | "in";
+  late: boolean;
 };
 
 export type DeskChoice = {

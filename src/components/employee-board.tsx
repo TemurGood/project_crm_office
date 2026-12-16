@@ -28,6 +28,9 @@ export type EmployeeCopy = {
   loginTaken: string;
   invalid: string;
   forbidden: string;
+  presenceOff: string;
+  presenceIn: string;
+  late: string;
 };
 
 function errorText(error: EmployeeFormState, copy: EmployeeCopy) {
@@ -224,6 +227,12 @@ function EmployeeCard({
             {copy.login}: {employee.login}
             {" · "}
             {copy.desk}: {employee.deskLabel ? `${copy.deskPrefix} ${employee.deskLabel}` : copy.noDesk}
+          </p>
+          <p className="mt-2 text-sm">
+            <span className={employee.presence === "in" ? "text-moss" : "text-ink/60"}>
+              {employee.presence === "in" ? copy.presenceIn : copy.presenceOff}
+            </span>
+            {employee.late ? <span className="text-persimmon"> · {copy.late}</span> : null}
           </p>
         </div>
         {isAdmin ? (

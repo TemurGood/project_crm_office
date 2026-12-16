@@ -2,11 +2,14 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { finishWork } from "@/actions/attendance";
 import { logout } from "@/actions/auth";
 import { LocaleSwitch } from "@/components/locale-switch";
+import { todayFor } from "@/lib/attendance";
 import { getCurrentUser } from "@/lib/session";
 
 const LINKS = [
+  { href: "/", key: "home" },
   { href: "/employees", key: "employees" },
   { href: "/clients", key: "clients" },
   { href: "/requests", key: "requests" },
@@ -25,7 +28,14 @@ export async function OfficeFrame({
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const [nav, people] = await Promise.all([getTranslations("nav"), getTranslations("employees")]);
+  const [nav, people, dayLabel, day] = await Promise.all([
+    getTranslations("nav"),
+    getTranslations("employees"),
+    getTranslations("attendance"),
+    user.role === "employee" ? todayFor(user.id) : Promise.resolve(null),
+  ]);
+  const canFinish = user.role === "employee" && day != null && day.leftAt == null;
+  const waiting = user.role === "employee" && day == null;
 
   return (
     <main className="mx-auto min-h-dvh max-w-6xl px-5 py-8 sm:px-8">
@@ -39,6 +49,13 @@ export async function OfficeFrame({
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <LocaleSwitch />
+          {canFinish ? (
+            <form action={finishWork}>
+              <button type="submit" className="rounded-full bg-persimmon px-4 py-2 text-sm text-white">
+                {dayLabel("finish")}
+              </button>
+            </form>
+          ) : null}
           <form action={logout}>
             <button type="submit" className="rounded-full border border-line px-4 py-2 text-sm">
               {people("logout")}
@@ -47,7 +64,11 @@ export async function OfficeFrame({
         </div>
       </header>
       <nav className="mb-8 flex flex-wrap gap-2">
-        {LINKS.filter((link) => link.key !== "office" || user.role === "admin").map((link) => (
+        {LINKS.filter((link) => {
+          if (waiting && link.key !== "home") return false;
+          if (link.key === "office" && user.role !== "admin") return false;
+          return true;
+        }).map((link) => (
           <Link
             key={link.href}
             href={link.href}

@@ -1,15 +1,13 @@
 import { getTranslations } from "next-intl/server";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { EmployeeBoard } from "@/components/employee-board";
 import { OfficeFrame } from "@/components/office-frame";
+import { openForStaff } from "@/lib/attendance";
 import { listDesks, listEmployees } from "@/lib/employees";
-import { getCurrentUser } from "@/lib/session";
 
 async function EmployeesScreen() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  const user = await openForStaff();
 
   const [people, desks, t] = await Promise.all([
     listEmployees(),
@@ -45,6 +43,9 @@ async function EmployeesScreen() {
           loginTaken: t("loginTaken"),
           invalid: t("invalid"),
           forbidden: t("forbidden"),
+          presenceOff: t("presenceOff"),
+          presenceIn: t("presenceIn"),
+          late: t("late"),
         }}
       />
     </OfficeFrame>

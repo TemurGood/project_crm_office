@@ -5,12 +5,11 @@ import { Suspense } from "react";
 
 import { OfficeFrame } from "@/components/office-frame";
 import { RequestForm } from "@/components/request-form";
-import { getCurrentUser } from "@/lib/session";
+import { openForStaff } from "@/lib/attendance";
 import { listClients, listPeople } from "@/lib/work";
 
 async function NewRequestScreen() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  const user = await openForStaff();
   if (user.role !== "admin") redirect("/requests");
 
   const [clients, people, t] = await Promise.all([

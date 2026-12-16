@@ -2,9 +2,11 @@ import "server-only";
 
 import bcrypt from "bcryptjs";
 import { and, eq, ne, sql } from "drizzle-orm";
+import { connection } from "next/server";
 
 import { getDb } from "@/db";
-import { desks, employees, type Role } from "@/db/schema";
+import { attendance, desks, employees, type Role } from "@/db/schema";
+import { isLateArrival, workDate } from "@/lib/day";
 import type { DeskChoice, PublicEmployee } from "@/lib/public-types";
 
 export type { DeskChoice, PublicEmployee } from "@/lib/public-types";
@@ -16,8 +18,10 @@ const JOB = /^[\p{L}\d][\p{L}\d\s.'’/+-]{1,79}$/u;
 const LOGIN = /^[a-z0-9._-]{3,32}$/;
 
 export async function listEmployees(): Promise<PublicEmployee[]> {
+  await connection();
   const db = await getDb();
-  return db
+  const today = workDate(new Date());
+  const rows = db
     .select({
       id: employees.id,
       fullName: employees.fullName,
@@ -26,11 +30,26 @@ export async function listEmployees(): Promise<PublicEmployee[]> {
       role: employees.role,
       deskId: employees.deskId,
       deskLabel: desks.label,
+      arrivedAt: attendance.arrivedAt,
+      leftAt: attendance.leftAt,
     })
     .from(employees)
     .leftJoin(desks, eq(employees.deskId, desks.id))
+    .leftJoin(attendance, and(eq(attendance.employeeId, employees.id), eq(attendance.workDate, today)))
     .orderBy(sql`${employees.fullName} collate nocase`)
     .all();
+
+  return rows.map((row) => ({
+    id: row.id,
+    fullName: row.fullName,
+    jobTitle: row.jobTitle,
+    login: row.login,
+    role: row.role,
+    deskId: row.deskId,
+    deskLabel: row.deskLabel,
+    presence: row.arrivedAt != null && row.leftAt == null ? "in" : "off",
+    late: row.arrivedAt != null && isLateArrival(new Date(row.arrivedAt)),
+  }));
 }
 
 export async function listDesks(): Promise<DeskChoice[]> {

@@ -8,7 +8,7 @@ import path from "node:path";
 import * as schema from "@/db/schema";
 import { ensureFloor, seedIfEmpty, seedWork } from "@/db/seed";
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 const globalForDb = globalThis as { __officeDb?: OfficeDatabase; __officeSchema?: number };
 
 export type OfficeDatabase = ReturnType<typeof drizzle<typeof schema>>;
@@ -42,6 +42,16 @@ function createDatabase() {
 
     CREATE UNIQUE INDEX IF NOT EXISTS employees_login_unique ON employees(login);
     CREATE UNIQUE INDEX IF NOT EXISTS employees_desk_unique ON employees(desk_id);
+
+    CREATE TABLE IF NOT EXISTS attendance (
+      id TEXT PRIMARY KEY NOT NULL,
+      employee_id TEXT NOT NULL REFERENCES employees(id),
+      work_date TEXT NOT NULL,
+      arrived_at INTEGER NOT NULL,
+      left_at INTEGER
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS attendance_employee_day ON attendance(employee_id, work_date);
 
     CREATE TABLE IF NOT EXISTS sessions (
       id TEXT PRIMARY KEY NOT NULL,
@@ -91,6 +101,25 @@ function createDatabase() {
 
   return drizzle(sqlite, { schema });
 }
+
+function ensureRuntimeTables() {
+  const file = path.join(process.cwd(), "data", "office.db");
+  if (!fs.existsSync(file)) return;
+  const sqlite = new Database(file);
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS attendance (
+      id TEXT PRIMARY KEY NOT NULL,
+      employee_id TEXT NOT NULL REFERENCES employees(id),
+      work_date TEXT NOT NULL,
+      arrived_at INTEGER NOT NULL,
+      left_at INTEGER
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS attendance_employee_day ON attendance(employee_id, work_date);
+  `);
+  sqlite.close();
+}
+
+ensureRuntimeTables();
 
 export async function getDb() {
   if (!globalForDb.__officeDb || globalForDb.__officeSchema !== SCHEMA_VERSION) {

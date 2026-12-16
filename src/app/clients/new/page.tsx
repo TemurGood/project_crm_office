@@ -5,11 +5,10 @@ import { Suspense } from "react";
 
 import { ClientForm } from "@/components/client-form";
 import { OfficeFrame } from "@/components/office-frame";
-import { getCurrentUser } from "@/lib/session";
+import { openForStaff } from "@/lib/attendance";
 
 async function NewClientScreen() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  const user = await openForStaff();
   if (user.role !== "admin") redirect("/clients");
 
   const t = await getTranslations("clients");

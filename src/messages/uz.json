@@ -33,9 +33,13 @@
     "deskTaken": "Bu joy band",
     "loginTaken": "Bunday login bor",
     "invalid": "Maydonlarni tekshiring",
-    "forbidden": "Buni faqat admin qila oladi"
+    "forbidden": "Buni faqat admin qila oladi",
+    "presenceOff": "Ishda emas",
+    "presenceIn": "Ofisda",
+    "late": "Kechikish"
   },
   "nav": {
+    "home": "Bosh sahifa",
     "employees": "Xodimlar",
     "clients": "Mijozlar",
     "requests": "Arizalar",
@@ -108,5 +112,22 @@
       "server": "Server xonasi",
       "lounge": "Dam olish"
     }
+  },
+  "attendance": {
+    "title": "Bosh sahifa",
+    "arrive": "Keldim",
+    "finish": "Ishni tugatish",
+    "yourDesk": "Ish joyingiz",
+    "noDesk": "Joy biriktirilmagan",
+    "computer": "Kompyuter",
+    "arrived": "Kelish",
+    "left": "Ketish",
+    "late": "Kechikish",
+    "onTime": "Vaqtida",
+    "closed": "Ish kuni tugadi",
+    "hint": "Bosilgan vaqt saqlanadi",
+    "missingTitle": "9:05 dan keyin kelmaganlar",
+    "missingEmpty": "Hammasi keldi",
+    "tooEarly": "9:05 dan keyin shu yerda «Keldim» tugmasini bosmaganlar chiqadi"
   }
 }

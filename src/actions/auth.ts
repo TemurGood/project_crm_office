@@ -31,7 +31,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   if (!user || !matches) return { error: "invalid" };
 
   await startSession(user.id);
-  redirect("/employees");
+  redirect("/");
 }
 
 export async function logout() {

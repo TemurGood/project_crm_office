@@ -1,18 +1,70 @@
+import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { AdminMissing, EmployeeDay } from "@/components/day-board";
+import { OfficeFrame } from "@/components/office-frame";
+import { missingAfterGrace, ownDesk, todayFor } from "@/lib/attendance";
+import { formatClock } from "@/lib/day";
 import { getCurrentUser } from "@/lib/session";
 
-async function Gate() {
+async function HomeScreen() {
   const user = await getCurrentUser();
-  redirect(user ? "/employees" : "/login");
-  return null;
+  if (!user) redirect("/login");
+
+  const t = await getTranslations("attendance");
+  const desks = await getTranslations("employees");
+  const copy = {
+    arrive: t("arrive"),
+    finish: t("finish"),
+    yourDesk: t("yourDesk"),
+    noDesk: t("noDesk"),
+    computer: t("computer"),
+    arrived: t("arrived"),
+    left: t("left"),
+    late: t("late"),
+    onTime: t("onTime"),
+    closed: t("closed"),
+    hint: t("hint"),
+    missingTitle: t("missingTitle"),
+    missingEmpty: t("missingEmpty"),
+    tooEarly: t("tooEarly"),
+    deskPrefix: desks("deskPrefix"),
+  };
+
+  if (user.role === "admin") {
+    const report = await missingAfterGrace();
+    return (
+      <OfficeFrame title={t("title")} current="home">
+        <AdminMissing report={report} copy={copy} />
+      </OfficeFrame>
+    );
+  }
+
+  const [day, desk] = await Promise.all([todayFor(user.id), ownDesk(user.deskId)]);
+  const phase = !day ? "waiting" : day.leftAt == null ? "here" : "done";
+
+  return (
+    <OfficeFrame title={t("title")} current="home">
+      <EmployeeDay
+        copy={copy}
+        day={{
+          phase,
+          deskLabel: desk?.label ?? null,
+          computerLabel: desk?.computerLabel || null,
+          arrived: day ? formatClock(day.arrivedAt) : null,
+          left: day?.leftAt ? formatClock(day.leftAt) : null,
+          late: day?.late ?? false,
+        }}
+      />
+    </OfficeFrame>
+  );
 }
 
 export default function Home() {
   return (
-    <Suspense fallback={null}>
-      <Gate />
+    <Suspense fallback={<div className="min-h-dvh" />}>
+      <HomeScreen />
     </Suspense>
   );
 }

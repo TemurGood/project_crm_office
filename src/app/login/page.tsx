@@ -8,7 +8,7 @@ import { getCurrentUser } from "@/lib/session";
 
 async function LoginScreen() {
   const user = await getCurrentUser();
-  if (user) redirect("/employees");
+  if (user) redirect("/");
 
   const t = await getTranslations("login");
 

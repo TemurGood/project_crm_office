@@ -63,6 +63,20 @@ export const requests = sqliteTable("requests", {
   dueOn: text("due_on").notNull(),
 });
 
+export const attendance = sqliteTable(
+  "attendance",
+  {
+    id: text("id").primaryKey(),
+    employeeId: text("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    workDate: text("work_date").notNull(),
+    arrivedAt: integer("arrived_at").notNull(),
+    leftAt: integer("left_at"),
+  },
+  (table) => [uniqueIndex("attendance_employee_day").on(table.employeeId, table.workDate)],
+);
+
 export const sessions = sqliteTable("sessions", {
   id: text("id").primaryKey(),
   employeeId: text("employee_id")

@@ -1,17 +1,15 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { OfficeFrame } from "@/components/office-frame";
 import { RequestBoard } from "@/components/request-board";
 import { requestStatuses } from "@/lib/public-types";
-import { getCurrentUser } from "@/lib/session";
+import { openForStaff } from "@/lib/attendance";
 import { listPeople, listRequests, parseStatus } from "@/lib/work";
 
 async function RequestsScreen({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  const user = await openForStaff();
 
   const params = await searchParams;
   const status = parseStatus(params.status);
