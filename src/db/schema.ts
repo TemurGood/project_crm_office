@@ -73,9 +73,23 @@ export const attendance = sqliteTable(
     workDate: text("work_date").notNull(),
     arrivedAt: integer("arrived_at").notNull(),
     leftAt: integer("left_at"),
+    away: integer("away"),
   },
   (table) => [uniqueIndex("attendance_employee_day").on(table.employeeId, table.workDate)],
 );
+
+export const positions = sqliteTable("positions", {
+  employeeId: text("employee_id")
+    .primaryKey()
+    .references(() => employees.id),
+  place: text("place", { enum: ["office", "city"] }).notNull(),
+  x: real("x"),
+  y: real("y"),
+  latitude: real("latitude"),
+  longitude: real("longitude"),
+  source: text("source", { enum: ["simulation", "sensor", "phone"] }).notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
 
 export const sessions = sqliteTable("sessions", {
   id: text("id").primaryKey(),

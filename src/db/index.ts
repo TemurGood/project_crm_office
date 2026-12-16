@@ -8,7 +8,7 @@ import path from "node:path";
 import * as schema from "@/db/schema";
 import { ensureFloor, seedIfEmpty, seedWork } from "@/db/seed";
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 const globalForDb = globalThis as { __officeDb?: OfficeDatabase; __officeSchema?: number };
 
 export type OfficeDatabase = ReturnType<typeof drizzle<typeof schema>>;
@@ -48,10 +48,22 @@ function createDatabase() {
       employee_id TEXT NOT NULL REFERENCES employees(id),
       work_date TEXT NOT NULL,
       arrived_at INTEGER NOT NULL,
-      left_at INTEGER
+      left_at INTEGER,
+      away INTEGER
     );
 
     CREATE UNIQUE INDEX IF NOT EXISTS attendance_employee_day ON attendance(employee_id, work_date);
+
+    CREATE TABLE IF NOT EXISTS positions (
+      employee_id TEXT PRIMARY KEY NOT NULL REFERENCES employees(id),
+      place TEXT NOT NULL,
+      x REAL,
+      y REAL,
+      latitude REAL,
+      longitude REAL,
+      source TEXT NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
 
     CREATE TABLE IF NOT EXISTS sessions (
       id TEXT PRIMARY KEY NOT NULL,
@@ -98,8 +110,16 @@ function createDatabase() {
   if (!deskColumns.some((column) => column.name === "computer_label")) {
     sqlite.exec("ALTER TABLE desks ADD COLUMN computer_label TEXT NOT NULL DEFAULT ''");
   }
+  ensureAttendanceAway(sqlite);
 
   return drizzle(sqlite, { schema });
+}
+
+function ensureAttendanceAway(sqlite: Database.Database) {
+  const columns = sqlite.prepare("PRAGMA table_info(attendance)").all() as { name: string }[];
+  if (columns.length > 0 && !columns.some((column) => column.name === "away")) {
+    sqlite.exec("ALTER TABLE attendance ADD COLUMN away INTEGER");
+  }
 }
 
 function ensureRuntimeTables() {
@@ -112,10 +132,22 @@ function ensureRuntimeTables() {
       employee_id TEXT NOT NULL REFERENCES employees(id),
       work_date TEXT NOT NULL,
       arrived_at INTEGER NOT NULL,
-      left_at INTEGER
+      left_at INTEGER,
+      away INTEGER
     );
     CREATE UNIQUE INDEX IF NOT EXISTS attendance_employee_day ON attendance(employee_id, work_date);
+    CREATE TABLE IF NOT EXISTS positions (
+      employee_id TEXT PRIMARY KEY NOT NULL REFERENCES employees(id),
+      place TEXT NOT NULL,
+      x REAL,
+      y REAL,
+      latitude REAL,
+      longitude REAL,
+      source TEXT NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
   `);
+  ensureAttendanceAway(sqlite);
   sqlite.close();
 }
 

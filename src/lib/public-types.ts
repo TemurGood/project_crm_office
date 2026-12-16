@@ -39,8 +39,22 @@ export type PublicEmployee = {
   role: Role;
   deskId: string | null;
   deskLabel: string | null;
-  presence: "off" | "in";
+  presence: "off" | "in" | "out";
   late: boolean;
+};
+
+export type PositionPlace = "office" | "city";
+export type PositionSource = "simulation" | "sensor" | "phone";
+
+export type LivePoint = {
+  employeeId: string;
+  name: string;
+  place: PositionPlace;
+  x: number | null;
+  y: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  source: PositionSource;
 };
 
 export type DeskChoice = {
