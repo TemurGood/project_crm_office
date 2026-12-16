@@ -8,7 +8,7 @@ import path from "node:path";
 import * as schema from "@/db/schema";
 import { ensureFloor, seedIfEmpty, seedWork } from "@/db/seed";
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 const globalForDb = globalThis as { __officeDb?: OfficeDatabase; __officeSchema?: number };
 
 export type OfficeDatabase = ReturnType<typeof drizzle<typeof schema>>;
@@ -53,6 +53,14 @@ function createDatabase() {
     );
 
     CREATE UNIQUE INDEX IF NOT EXISTS attendance_employee_day ON attendance(employee_id, work_date);
+
+    CREATE TABLE IF NOT EXISTS outings (
+      id TEXT PRIMARY KEY NOT NULL,
+      employee_id TEXT NOT NULL REFERENCES employees(id),
+      work_date TEXT NOT NULL,
+      started_at INTEGER NOT NULL,
+      ended_at INTEGER
+    );
 
     CREATE TABLE IF NOT EXISTS positions (
       employee_id TEXT PRIMARY KEY NOT NULL REFERENCES employees(id),
@@ -136,6 +144,13 @@ function ensureRuntimeTables() {
       away INTEGER
     );
     CREATE UNIQUE INDEX IF NOT EXISTS attendance_employee_day ON attendance(employee_id, work_date);
+    CREATE TABLE IF NOT EXISTS outings (
+      id TEXT PRIMARY KEY NOT NULL,
+      employee_id TEXT NOT NULL REFERENCES employees(id),
+      work_date TEXT NOT NULL,
+      started_at INTEGER NOT NULL,
+      ended_at INTEGER
+    );
     CREATE TABLE IF NOT EXISTS positions (
       employee_id TEXT PRIMARY KEY NOT NULL REFERENCES employees(id),
       place TEXT NOT NULL,

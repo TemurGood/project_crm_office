@@ -30,8 +30,15 @@ export function workDate(instant: Date) {
 
 /** Arrival at 09:05 is on time. 09:06 and later is late. */
 export function isLateArrival(instant: Date) {
+  return lateMinutes(instant) > 0;
+}
+
+/** Minutes after 09:00. 09:05 is 0. 09:12 is 12. */
+export function lateMinutes(instant: Date) {
   const clock = parts(instant);
-  return clock.hour * 60 + clock.minute > START_MINUTES + GRACE_MINUTES;
+  const minutes = clock.hour * 60 + clock.minute;
+  if (minutes <= START_MINUTES + GRACE_MINUTES) return 0;
+  return minutes - START_MINUTES;
 }
 
 export function formatClock(instant: number) {

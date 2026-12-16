@@ -43,7 +43,8 @@
     "employees": "Xodimlar",
     "clients": "Mijozlar",
     "requests": "Arizalar",
-    "office": "Ofis rejasi"
+    "office": "Ofis rejasi",
+    "reports": "Hisobotlar"
   },
   "clients": {
     "title": "Mijozlar",
@@ -129,5 +130,26 @@
     "missingTitle": "9:05 dan keyin kelmaganlar",
     "missingEmpty": "Hammasi keldi",
     "tooEarly": "9:05 dan keyin shu yerda «Keldim» tugmasini bosmaganlar chiqadi"
+  },
+  "reports": {
+    "title": "Hisobotlar",
+    "lead": "Excel fayli: davr bo'yicha xulosa va har bir kun alohida.",
+    "from": "Dan",
+    "to": "Gacha",
+    "download": "Excel yuklab olish",
+    "rangeError": "Sanalarni tekshiring: boshi oxiridan kech emas, davr bir yildan oshmasin",
+    "summarySheet": "Xulosa",
+    "daysSheet": "Kunlar bo'yicha",
+    "employee": "Xodim",
+    "days": "Ishlagan kunlar",
+    "lateCount": "Kechikishlar",
+    "officeHours": "Ofisdagi soatlar",
+    "outsideHours": "Ofisdan tashqaridagi soatlar",
+    "date": "Sana",
+    "arrived": "Kelish vaqti",
+    "left": "Ketish vaqti",
+    "lateMinutes": "Kechikish, daqiqa",
+    "hour": "soat",
+    "minute": "daq"
   }
 }

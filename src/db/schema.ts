@@ -78,6 +78,16 @@ export const attendance = sqliteTable(
   (table) => [uniqueIndex("attendance_employee_day").on(table.employeeId, table.workDate)],
 );
 
+export const outings = sqliteTable("outings", {
+  id: text("id").primaryKey(),
+  employeeId: text("employee_id")
+    .notNull()
+    .references(() => employees.id),
+  workDate: text("work_date").notNull(),
+  startedAt: integer("started_at").notNull(),
+  endedAt: integer("ended_at"),
+});
+
 export const positions = sqliteTable("positions", {
   employeeId: text("employee_id")
     .primaryKey()
