@@ -32,11 +32,8 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # env files — keep .env.example, hide real passwords
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env*
+!.env.example
 
 # local database
 /data/
