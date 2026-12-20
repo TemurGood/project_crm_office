@@ -63,3 +63,32 @@ export type DeskChoice = {
   occupantId: string | null;
   occupantName: string | null;
 };
+
+export type OfficeLivePerson = {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  color: string;
+  spotKind: "desk" | "zone" | "none";
+  deskLabel: string | null;
+  computerLabel: string | null;
+  zoneKind: ZoneKind | null;
+  markedAt: string;
+};
+
+export type OfficeLiveZone = {
+  id: string;
+  kind: ZoneKind;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+export type OfficeLive = {
+  hasImage: boolean;
+  updatedAt: number;
+  zones: OfficeLiveZone[];
+  people: OfficeLivePerson[];
+};

@@ -129,7 +129,11 @@
     "hint": "Bosilgan vaqt saqlanadi",
     "missingTitle": "9:05 dan keyin kelmaganlar",
     "missingEmpty": "Hammasi keldi",
-    "tooEarly": "9:05 dan keyin shu yerda «Keldim» tugmasini bosmaganlar chiqadi"
+    "tooEarly": "9:05 dan keyin shu yerda «Keldim» tugmasini bosmaganlar chiqadi",
+    "mapTitle": "Hozir ofisda kim bor",
+    "mapEmpty": "Hozir ofisda hech kim yo'q",
+    "mapNoSpot": "Joy ko'rsatilmagan",
+    "mapLastMark": "Oxirgi belgi"
   },
   "reports": {
     "title": "Hisobotlar",
