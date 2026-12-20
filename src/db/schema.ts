@@ -1,32 +1,47 @@
-import { blob, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  bigint,
+  customType,
+  doublePrecision,
+  pgTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
 
-export const desks = sqliteTable("desks", {
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType() {
+    return "bytea";
+  },
+});
+
+const millis = (name: string) => bigint(name, { mode: "number" });
+
+export const desks = pgTable("desks", {
   id: text("id").primaryKey(),
   label: text("label").notNull(),
   computerLabel: text("computer_label").notNull().default(""),
-  x: real("x").notNull(),
-  y: real("y").notNull(),
+  x: doublePrecision("x").notNull(),
+  y: doublePrecision("y").notNull(),
 });
 
-export const zones = sqliteTable("zones", {
+export const zones = pgTable("zones", {
   id: text("id").primaryKey(),
   kind: text("kind", {
     enum: ["reception", "kitchen", "meeting", "restroom", "server", "lounge"],
   }).notNull(),
-  x: real("x").notNull(),
-  y: real("y").notNull(),
-  width: real("width").notNull(),
-  height: real("height").notNull(),
+  x: doublePrecision("x").notNull(),
+  y: doublePrecision("y").notNull(),
+  width: doublePrecision("width").notNull(),
+  height: doublePrecision("height").notNull(),
 });
 
-export const floorPlan = sqliteTable("floor_plan", {
+export const floorPlan = pgTable("floor_plan", {
   id: text("id").primaryKey(),
   mime: text("mime"),
-  image: blob("image", { mode: "buffer" }),
-  updatedAt: integer("updated_at").notNull(),
+  image: bytea("image"),
+  updatedAt: millis("updated_at").notNull(),
 });
 
-export const employees = sqliteTable(
+export const employees = pgTable(
   "employees",
   {
     id: text("id").primaryKey(),
@@ -43,16 +58,16 @@ export const employees = sqliteTable(
   ],
 );
 
-export const clients = sqliteTable("clients", {
+export const clients = pgTable("clients", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   phone: text("phone").notNull(),
   address: text("address").notNull(),
-  latitude: real("latitude").notNull(),
-  longitude: real("longitude").notNull(),
+  latitude: doublePrecision("latitude").notNull(),
+  longitude: doublePrecision("longitude").notNull(),
 });
 
-export const requests = sqliteTable("requests", {
+export const requests = pgTable("requests", {
   id: text("id").primaryKey(),
   clientId: text("client_id")
     .notNull()
@@ -63,7 +78,7 @@ export const requests = sqliteTable("requests", {
   dueOn: text("due_on").notNull(),
 });
 
-export const attendance = sqliteTable(
+export const attendance = pgTable(
   "attendance",
   {
     id: text("id").primaryKey(),
@@ -71,46 +86,46 @@ export const attendance = sqliteTable(
       .notNull()
       .references(() => employees.id),
     workDate: text("work_date").notNull(),
-    arrivedAt: integer("arrived_at").notNull(),
-    leftAt: integer("left_at"),
-    away: integer("away"),
+    arrivedAt: millis("arrived_at").notNull(),
+    leftAt: millis("left_at"),
+    away: millis("away"),
   },
   (table) => [uniqueIndex("attendance_employee_day").on(table.employeeId, table.workDate)],
 );
 
-export const outings = sqliteTable("outings", {
+export const outings = pgTable("outings", {
   id: text("id").primaryKey(),
   employeeId: text("employee_id")
     .notNull()
     .references(() => employees.id),
   workDate: text("work_date").notNull(),
-  startedAt: integer("started_at").notNull(),
-  endedAt: integer("ended_at"),
+  startedAt: millis("started_at").notNull(),
+  endedAt: millis("ended_at"),
   reason: text("reason", { enum: ["lunch", "field", "personal"] })
     .notNull()
     .default("personal"),
   requestId: text("request_id").references(() => requests.id),
 });
 
-export const positions = sqliteTable("positions", {
+export const positions = pgTable("positions", {
   employeeId: text("employee_id")
     .primaryKey()
     .references(() => employees.id),
   place: text("place", { enum: ["office", "city"] }).notNull(),
-  x: real("x"),
-  y: real("y"),
-  latitude: real("latitude"),
-  longitude: real("longitude"),
+  x: doublePrecision("x"),
+  y: doublePrecision("y"),
+  latitude: doublePrecision("latitude"),
+  longitude: doublePrecision("longitude"),
   source: text("source", { enum: ["simulation", "sensor", "phone"] }).notNull(),
-  updatedAt: integer("updated_at").notNull(),
+  updatedAt: millis("updated_at").notNull(),
 });
 
-export const sessions = sqliteTable("sessions", {
+export const sessions = pgTable("sessions", {
   id: text("id").primaryKey(),
   employeeId: text("employee_id")
     .notNull()
     .references(() => employees.id),
-  expiresAt: integer("expires_at").notNull(),
+  expiresAt: millis("expires_at").notNull(),
 });
 
 export type Role = "admin" | "employee";

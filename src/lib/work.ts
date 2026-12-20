@@ -41,7 +41,7 @@ function isStatus(value: string): value is RequestStatus {
 
 export async function listClients(): Promise<ClientRow[]> {
   const db = await getDb();
-  return db.select().from(clients).orderBy(clients.name).all();
+  return db.select().from(clients).orderBy(clients.name);
 }
 
 export async function listPeople(): Promise<PersonOption[]> {
@@ -50,8 +50,7 @@ export async function listPeople(): Promise<PersonOption[]> {
     .select({ id: employees.id, fullName: employees.fullName })
     .from(employees)
     .where(eq(employees.role, "employee"))
-    .orderBy(employees.fullName)
-    .all();
+    .orderBy(employees.fullName);
 }
 
 export async function listRequests(status?: RequestStatus): Promise<RequestRow[]> {
@@ -72,8 +71,8 @@ export async function listRequests(status?: RequestStatus): Promise<RequestRow[]
     .innerJoin(clients, eq(requests.clientId, clients.id))
     .leftJoin(employees, eq(requests.assigneeId, employees.id));
 
-  if (status) return base.where(eq(requests.status, status)).orderBy(requests.dueOn).all();
-  return base.orderBy(requests.dueOn).all();
+  if (status) return base.where(eq(requests.status, status)).orderBy(requests.dueOn);
+  return base.orderBy(requests.dueOn);
 }
 
 export function parseStatus(value: string | undefined): RequestStatus | undefined {
@@ -93,16 +92,14 @@ export async function createClient(actorRole: Role, formData: FormData): Promise
   }
 
   const db = await getDb();
-  db.insert(clients)
-    .values({
-      id: crypto.randomUUID(),
-      name,
-      phone,
-      address,
-      latitude: point.latitude,
-      longitude: point.longitude,
-    })
-    .run();
+  await db.insert(clients).values({
+    id: crypto.randomUUID(),
+    name,
+    phone,
+    address,
+    latitude: point.latitude,
+    longitude: point.longitude,
+  });
   return null;
 }
 
@@ -123,27 +120,25 @@ export async function createRequest(actorRole: Role, formData: FormData): Promis
   if (!clientId || description.length < 8 || description.length > 400 || !dueOn) return "invalid";
 
   const db = await getDb();
-  const client = db.select({ id: clients.id }).from(clients).where(eq(clients.id, clientId)).get();
+  const [client] = await db.select({ id: clients.id }).from(clients).where(eq(clients.id, clientId)).limit(1);
   if (!client) return "invalid";
   if (assigneeId) {
-    const person = db
+    const [person] = await db
       .select({ id: employees.id, role: employees.role })
       .from(employees)
       .where(eq(employees.id, assigneeId))
-      .get();
+      .limit(1);
     if (!person || person.role !== "employee") return "invalid";
   }
 
-  db.insert(requests)
-    .values({
-      id: crypto.randomUUID(),
-      clientId,
-      description,
-      status: assigneeId ? "assigned" : "new",
-      assigneeId,
-      dueOn,
-    })
-    .run();
+  await db.insert(requests).values({
+    id: crypto.randomUUID(),
+    clientId,
+    description,
+    status: assigneeId ? "assigned" : "new",
+    assigneeId,
+    dueOn,
+  });
   return null;
 }
 
@@ -155,25 +150,25 @@ export async function assignRequest(actorRole: Role, formData: FormData): Promis
   if (!requestId || !assigneeId) return "invalid";
 
   const db = await getDb();
-  const request = db
+  const [request] = await db
     .select({ id: requests.id, status: requests.status })
     .from(requests)
     .where(eq(requests.id, requestId))
-    .get();
-  const person = db
+    .limit(1);
+  const [person] = await db
     .select({ id: employees.id, role: employees.role })
     .from(employees)
     .where(eq(employees.id, assigneeId))
-    .get();
+    .limit(1);
   if (!request || !person || person.role !== "employee") return "invalid";
 
-  db.update(requests)
+  await db
+    .update(requests)
     .set({
       assigneeId,
       status: request.status === "new" ? "assigned" : request.status,
     })
-    .where(eq(requests.id, requestId))
-    .run();
+    .where(eq(requests.id, requestId));
   return null;
 }
 
@@ -185,20 +180,20 @@ export async function updateRequestStatus(actorRole: Role, formData: FormData): 
   if (!requestId || !isStatus(status)) return "invalid";
 
   const db = await getDb();
-  const request = db
+  const [request] = await db
     .select({ id: requests.id, assigneeId: requests.assigneeId })
     .from(requests)
     .where(eq(requests.id, requestId))
-    .get();
+    .limit(1);
   if (!request) return "invalid";
   if ((status === "assigned" || status === "in_progress") && !request.assigneeId) return "needs_assignee";
 
-  db.update(requests)
+  await db
+    .update(requests)
     .set({
       status,
       assigneeId: status === "new" ? null : request.assigneeId,
     })
-    .where(eq(requests.id, requestId))
-    .run();
+    .where(eq(requests.id, requestId));
   return null;
 }

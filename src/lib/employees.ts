@@ -21,7 +21,7 @@ export async function listEmployees(): Promise<PublicEmployee[]> {
   await connection();
   const db = await getDb();
   const today = workDate(new Date());
-  const rows = db
+  const rows = await db
     .select({
       id: employees.id,
       fullName: employees.fullName,
@@ -37,8 +37,7 @@ export async function listEmployees(): Promise<PublicEmployee[]> {
     .from(employees)
     .leftJoin(desks, eq(employees.deskId, desks.id))
     .leftJoin(attendance, and(eq(attendance.employeeId, employees.id), eq(attendance.workDate, today)))
-    .orderBy(sql`${employees.fullName} collate nocase`)
-    .all();
+    .orderBy(sql`lower(${employees.fullName})`);
 
   return rows.map((row) => ({
     id: row.id,
@@ -64,8 +63,7 @@ export async function listDesks(): Promise<DeskChoice[]> {
     })
     .from(desks)
     .leftJoin(employees, eq(employees.deskId, desks.id))
-    .orderBy(desks.label)
-    .all();
+    .orderBy(desks.label);
 }
 
 type Draft = {
@@ -100,7 +98,7 @@ function readDraft(formData: FormData, passwordRequired: boolean): Draft | null 
 
 async function deskIsFree(deskId: string, exceptEmployeeId?: string) {
   const db = await getDb();
-  const holder = db
+  const [holder] = await db
     .select({ id: employees.id })
     .from(employees)
     .where(
@@ -108,13 +106,13 @@ async function deskIsFree(deskId: string, exceptEmployeeId?: string) {
         ? and(eq(employees.deskId, deskId), ne(employees.id, exceptEmployeeId))
         : eq(employees.deskId, deskId),
     )
-    .get();
+    .limit(1);
   return !holder;
 }
 
 async function loginIsFree(login: string, exceptEmployeeId?: string) {
   const db = await getDb();
-  const holder = db
+  const [holder] = await db
     .select({ id: employees.id })
     .from(employees)
     .where(
@@ -122,7 +120,7 @@ async function loginIsFree(login: string, exceptEmployeeId?: string) {
         ? and(eq(employees.login, login), ne(employees.id, exceptEmployeeId))
         : eq(employees.login, login),
     )
-    .get();
+    .limit(1);
   return !holder;
 }
 
@@ -138,23 +136,21 @@ export async function createEmployee(
   if (draft.deskId && !(await deskIsFree(draft.deskId))) return "desk_taken";
 
   const db = await getDb();
-  const desk = draft.deskId
-    ? db.select({ id: desks.id }).from(desks).where(eq(desks.id, draft.deskId)).get()
-    : null;
+  const [desk] = draft.deskId
+    ? await db.select({ id: desks.id }).from(desks).where(eq(desks.id, draft.deskId)).limit(1)
+    : [null];
   if (draft.deskId && !desk) return "invalid";
 
   const passwordHash = await bcrypt.hash(draft.password, 12);
-  db.insert(employees)
-    .values({
-      id: crypto.randomUUID(),
-      fullName: draft.fullName,
-      jobTitle: draft.jobTitle,
-      login: draft.login,
-      passwordHash,
-      role: "employee",
-      deskId: draft.deskId,
-    })
-    .run();
+  await db.insert(employees).values({
+    id: crypto.randomUUID(),
+    fullName: draft.fullName,
+    jobTitle: draft.jobTitle,
+    login: draft.login,
+    passwordHash,
+    role: "employee",
+    deskId: draft.deskId,
+  });
 
   return null;
 }
@@ -172,21 +168,22 @@ export async function updateEmployee(
   if (draft.deskId && !(await deskIsFree(draft.deskId, id))) return "desk_taken";
 
   const db = await getDb();
-  const current = db
+  const [current] = await db
     .select({ id: employees.id })
     .from(employees)
     .where(eq(employees.id, id))
-    .get();
+    .limit(1);
   if (!current) return "invalid";
 
   if (draft.deskId) {
-    const desk = db.select({ id: desks.id }).from(desks).where(eq(desks.id, draft.deskId)).get();
+    const [desk] = await db.select({ id: desks.id }).from(desks).where(eq(desks.id, draft.deskId)).limit(1);
     if (!desk) return "invalid";
   }
 
   const passwordHash = draft.password ? await bcrypt.hash(draft.password, 12) : null;
 
-  db.update(employees)
+  await db
+    .update(employees)
     .set({
       fullName: draft.fullName,
       jobTitle: draft.jobTitle,
@@ -194,11 +191,10 @@ export async function updateEmployee(
       deskId: draft.deskId,
       ...(passwordHash ? { passwordHash } : {}),
     })
-    .where(eq(employees.id, id))
-    .run();
+    .where(eq(employees.id, id));
 
   if (passwordHash) {
-    db.delete(sessions).where(eq(sessions.employeeId, id)).run();
+    await db.delete(sessions).where(eq(sessions.employeeId, id));
   }
 
   return null;

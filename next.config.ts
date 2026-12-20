@@ -6,7 +6,7 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
-  serverExternalPackages: ["better-sqlite3", "exceljs"],
+  serverExternalPackages: ["pg", "exceljs"],
   async headers() {
     return [
       {

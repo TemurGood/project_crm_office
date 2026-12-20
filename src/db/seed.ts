@@ -78,7 +78,7 @@ const PEOPLE = [
 ];
 
 export async function seedIfEmpty(db: OfficeDatabase) {
-  const existing = db.select({ id: employees.id }).from(employees).get();
+  const [existing] = await db.select({ id: employees.id }).from(employees).limit(1);
   if (existing) return;
 
   const adminPassword = process.env.ADMIN_PASSWORD;
@@ -90,16 +90,14 @@ export async function seedIfEmpty(db: OfficeDatabase) {
   const adminHash = await bcrypt.hash(adminPassword, 12);
   const employeeHash = await bcrypt.hash(employeePassword, 12);
 
-  db.transaction((tx) => {
-    tx.insert(desks).values([...PLACES]).run();
-    tx.insert(employees)
-      .values(
-        PEOPLE.map((person) => ({
-          ...person,
-          passwordHash: person.role === "admin" ? adminHash : employeeHash,
-        })),
-      )
-      .run();
+  await db.transaction(async (tx) => {
+    await tx.insert(desks).values([...PLACES]);
+    await tx.insert(employees).values(
+      PEOPLE.map((person) => ({
+        ...person,
+        passwordHash: person.role === "admin" ? adminHash : employeeHash,
+      })),
+    );
   });
 }
 
@@ -198,70 +196,75 @@ const TRACKED_PERSON = {
 };
 
 export async function ensureTrackedEmployee(db: OfficeDatabase) {
-  const existing = db
+  const [existing] = await db
     .select({ id: employees.id })
     .from(employees)
     .where(eq(employees.id, TRACKED_EMPLOYEE_ID))
-    .get();
+    .limit(1);
   if (existing) {
-    assignTrackedRequest(db);
+    await assignTrackedRequest(db);
     return;
   }
 
-  const loginTaken = db
+  const [loginTaken] = await db
     .select({ id: employees.id })
     .from(employees)
     .where(eq(employees.login, TRACKED_LOGIN))
-    .get();
+    .limit(1);
   if (loginTaken) return;
 
   const employeePassword = process.env.EMPLOYEE_PASSWORD;
-  const sample = db
+  const [sample] = await db
     .select({ passwordHash: employees.passwordHash })
     .from(employees)
     .where(eq(employees.role, "employee"))
-    .get();
+    .limit(1);
   const passwordHash = employeePassword
     ? await bcrypt.hash(employeePassword, 12)
     : sample?.passwordHash;
   if (!passwordHash) return;
 
-  const deskFree = (deskId: string) =>
-    !db.select({ id: employees.id }).from(employees).where(eq(employees.deskId, deskId)).get();
-  const deskId = ["desk-7", "desk-8"].find((id) => {
-    const desk = db.select({ id: desks.id }).from(desks).where(eq(desks.id, id)).get();
-    return Boolean(desk) && deskFree(id);
-  });
+  let deskId: string | undefined;
+  for (const id of ["desk-7", "desk-8"]) {
+    const [desk] = await db.select({ id: desks.id }).from(desks).where(eq(desks.id, id)).limit(1);
+    const [holder] = await db
+      .select({ id: employees.id })
+      .from(employees)
+      .where(eq(employees.deskId, id))
+      .limit(1);
+    if (desk && !holder) {
+      deskId = id;
+      break;
+    }
+  }
 
-  db.insert(employees)
-    .values({
-      ...TRACKED_PERSON,
-      passwordHash,
-      deskId: deskId ?? null,
-    })
-    .run();
-  assignTrackedRequest(db);
+  await db.insert(employees).values({
+    ...TRACKED_PERSON,
+    passwordHash,
+    deskId: deskId ?? null,
+  });
+  await assignTrackedRequest(db);
 }
 
-function assignTrackedRequest(db: OfficeDatabase) {
-  const own = db
-    .select({ id: requests.id, status: requests.status })
-    .from(requests)
-    .where(eq(requests.assigneeId, TRACKED_EMPLOYEE_ID))
-    .all()
-    .some((row) => row.status !== "done");
+async function assignTrackedRequest(db: OfficeDatabase) {
+  const own = (
+    await db
+      .select({ id: requests.id, status: requests.status })
+      .from(requests)
+      .where(eq(requests.assigneeId, TRACKED_EMPLOYEE_ID))
+  ).some((row) => row.status !== "done");
   if (own) return;
 
-  const request = db
+  const [request] = await db
     .select({ id: requests.id, assigneeId: requests.assigneeId, status: requests.status })
     .from(requests)
     .where(eq(requests.id, "request-nonvoy-site"))
-    .get();
+    .limit(1);
   if (!request || request.status === "done" || request.assigneeId) return;
-  db.update(requests)
+  await db
+    .update(requests)
     .set({ assigneeId: TRACKED_EMPLOYEE_ID, status: "assigned" })
-    .where(eq(requests.id, request.id))
-    .run();
+    .where(eq(requests.id, request.id));
 }
 
 function randomBetween(seed: { value: number }) {
@@ -269,8 +272,8 @@ function randomBetween(seed: { value: number }) {
   return seed.value / 4294967296;
 }
 
-export function ensureFloor(db: OfficeDatabase) {
-  const ready = db.select({ id: floorPlan.id }).from(floorPlan).get();
+export async function ensureFloor(db: OfficeDatabase) {
+  const [ready] = await db.select({ id: floorPlan.id }).from(floorPlan).limit(1);
   if (ready) return;
 
   const seed = { value: Date.now() % 4294967296 };
@@ -302,8 +305,8 @@ export function ensureFloor(db: OfficeDatabase) {
     [50, 28],
   ];
 
-  db.transaction((tx) => {
-    spots.forEach(([x, y], index) => {
+  await db.transaction(async (tx) => {
+    for (const [index, [x, y]] of spots.entries()) {
       const number = index + 1;
       const desk = {
         id: `desk-${number}`,
@@ -312,32 +315,32 @@ export function ensureFloor(db: OfficeDatabase) {
         x: jitter(x, 2.4),
         y: jitter(y, 2.4),
       };
-      const existing = tx.select({ id: desks.id }).from(desks).where(eq(desks.id, desk.id)).get();
+      const [existing] = await tx.select({ id: desks.id }).from(desks).where(eq(desks.id, desk.id)).limit(1);
       if (existing) {
-        tx.update(desks)
+        await tx
+          .update(desks)
           .set({
             label: desk.label,
             computerLabel: desk.computerLabel,
             x: desk.x,
             y: desk.y,
           })
-          .where(eq(desks.id, desk.id))
-          .run();
+          .where(eq(desks.id, desk.id));
       } else {
-        tx.insert(desks).values(desk).run();
+        await tx.insert(desks).values(desk);
       }
-    });
-    tx.insert(zones).values(zoneRows).run();
-    tx.insert(floorPlan).values({ id: "main", mime: null, image: null, updatedAt: Date.now() }).run();
+    }
+    await tx.insert(zones).values(zoneRows);
+    await tx.insert(floorPlan).values({ id: "main", mime: null, image: null, updatedAt: Date.now() });
   });
 }
 
-export function seedWork(db: OfficeDatabase) {
-  const existing = db.select({ id: clients.id }).from(clients).get();
+export async function seedWork(db: OfficeDatabase) {
+  const [existing] = await db.select({ id: clients.id }).from(clients).limit(1);
   if (existing) return;
 
-  db.transaction((tx) => {
-    tx.insert(clients).values([...TASHKENT_CLIENTS]).run();
-    tx.insert(requests).values([...TASHKENT_REQUESTS]).run();
+  await db.transaction(async (tx) => {
+    await tx.insert(clients).values([...TASHKENT_CLIENTS]);
+    await tx.insert(requests).values([...TASHKENT_REQUESTS]);
   });
 }

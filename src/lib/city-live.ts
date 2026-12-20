@@ -19,7 +19,7 @@ export async function cityLive(): Promise<CityLive> {
   const db = await getDb();
   const today = workDate(new Date());
 
-  const requestRows = db
+  const requestRows = await db
     .select({
       id: requests.id,
       name: clients.name,
@@ -30,10 +30,9 @@ export async function cityLive(): Promise<CityLive> {
     })
     .from(requests)
     .innerJoin(clients, eq(requests.clientId, clients.id))
-    .where(ne(requests.status, "done"))
-    .all();
+    .where(ne(requests.status, "done"));
 
-  const peopleRows = db
+  const peopleRows = await db
     .select({
       id: employees.id,
       name: employees.fullName,
@@ -63,8 +62,7 @@ export async function cityLive(): Promise<CityLive> {
       and(eq(outings.employeeId, employees.id), eq(outings.workDate, today), isNull(outings.endedAt)),
     )
     .leftJoin(requests, eq(outings.requestId, requests.id))
-    .leftJoin(clients, eq(requests.clientId, clients.id))
-    .all();
+    .leftJoin(clients, eq(requests.clientId, clients.id));
 
   const people: CityLivePerson[] = peopleRows.map((row) => {
     const away = row.away != null;

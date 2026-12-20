@@ -41,18 +41,18 @@ export type MissingPerson = {
 export async function todayFor(employeeId: string): Promise<WorkDay | null> {
   await connection();
   const db = await getDb();
-  const row = db
+  const [row] = await db
     .select()
     .from(attendance)
     .where(and(eq(attendance.employeeId, employeeId), eq(attendance.workDate, workDate(new Date()))))
-    .get();
+    .limit(1);
   if (!row) return null;
-  const openOuting = db
-    .select({ reason: outings.reason, endedAt: outings.endedAt })
-    .from(outings)
-    .where(and(eq(outings.employeeId, employeeId), eq(outings.workDate, row.workDate)))
-    .all()
-    .find((item) => item.endedAt == null);
+  const openOuting = (
+    await db
+      .select({ reason: outings.reason, endedAt: outings.endedAt })
+      .from(outings)
+      .where(and(eq(outings.employeeId, employeeId), eq(outings.workDate, row.workDate)))
+  ).find((item) => item.endedAt == null);
 
   return {
     arrivedAt: row.arrivedAt,
@@ -65,12 +65,13 @@ export async function todayFor(employeeId: string): Promise<WorkDay | null> {
 
 export async function fieldRequests(employeeId: string): Promise<FieldRequest[]> {
   const db = await getDb();
-  return db
-    .select({ id: requests.id, clientName: clients.name, status: requests.status })
-    .from(requests)
-    .innerJoin(clients, eq(requests.clientId, clients.id))
-    .where(eq(requests.assigneeId, employeeId))
-    .all()
+  return (
+    await db
+      .select({ id: requests.id, clientName: clients.name, status: requests.status })
+      .from(requests)
+      .innerJoin(clients, eq(requests.clientId, clients.id))
+      .where(eq(requests.assigneeId, employeeId))
+  )
     .filter((row) => row.status !== "done")
     .map((row) => ({ id: row.id, clientName: row.clientName }));
 }
@@ -78,11 +79,11 @@ export async function fieldRequests(employeeId: string): Promise<FieldRequest[]>
 export async function ownDesk(deskId: string | null): Promise<OwnDesk> {
   if (!deskId) return null;
   const db = await getDb();
-  const desk = db
+  const [desk] = await db
     .select({ label: desks.label, computerLabel: desks.computerLabel })
     .from(desks)
     .where(eq(desks.id, deskId))
-    .get();
+    .limit(1);
   return desk ?? null;
 }
 
@@ -90,54 +91,52 @@ export async function markArrived(employeeId: string) {
   await connection();
   const now = new Date();
   const db = await getDb();
-  const existing = db
+  const [existing] = await db
     .select({ id: attendance.id })
     .from(attendance)
     .where(and(eq(attendance.employeeId, employeeId), eq(attendance.workDate, workDate(now))))
-    .get();
+    .limit(1);
   if (existing) return;
 
-  db.insert(attendance)
-    .values({
-      id: crypto.randomUUID(),
-      employeeId,
-      workDate: workDate(now),
-      arrivedAt: now.getTime(),
-      leftAt: null,
-    })
-    .run();
+  await db.insert(attendance).values({
+    id: crypto.randomUUID(),
+    employeeId,
+    workDate: workDate(now),
+    arrivedAt: now.getTime(),
+    leftAt: null,
+  });
 }
 
 export async function markLeft(employeeId: string) {
   await connection();
   const now = new Date();
   const db = await getDb();
-  const existing = db
+  const [existing] = await db
     .select({ id: attendance.id, leftAt: attendance.leftAt })
     .from(attendance)
     .where(and(eq(attendance.employeeId, employeeId), eq(attendance.workDate, workDate(now))))
-    .get();
+    .limit(1);
   if (!existing || existing.leftAt != null) return;
 
   const stamp = now.getTime();
-  db.update(attendance).set({ leftAt: stamp, away: null }).where(eq(attendance.id, existing.id)).run();
-  closeOpenOuting(db, employeeId, workDate(now), stamp);
-  db.delete(positions).where(eq(positions.employeeId, employeeId)).run();
+  await db.update(attendance).set({ leftAt: stamp, away: null }).where(eq(attendance.id, existing.id));
+  await closeOpenOuting(db, employeeId, workDate(now), stamp);
+  await db.delete(positions).where(eq(positions.employeeId, employeeId));
 }
 
-function closeOpenOuting(
+async function closeOpenOuting(
   db: Awaited<ReturnType<typeof getDb>>,
   employeeId: string,
   day: string,
   endedAt: number,
 ) {
-  const open = db
-    .select({ id: outings.id, endedAt: outings.endedAt })
-    .from(outings)
-    .where(and(eq(outings.employeeId, employeeId), eq(outings.workDate, day)))
-    .all()
-    .find((row) => row.endedAt == null);
-  if (open) db.update(outings).set({ endedAt }).where(eq(outings.id, open.id)).run();
+  const open = (
+    await db
+      .select({ id: outings.id, endedAt: outings.endedAt })
+      .from(outings)
+      .where(and(eq(outings.employeeId, employeeId), eq(outings.workDate, day)))
+  ).find((row) => row.endedAt == null);
+  if (open) await db.update(outings).set({ endedAt }).where(eq(outings.id, open.id));
 }
 
 function isReason(value: string): value is OutingReason {
@@ -150,40 +149,38 @@ export async function leaveOffice(employeeId: string, reasonRaw: string, request
   const now = new Date();
   const day = workDate(now);
   const db = await getDb();
-  const current = db
+  const [current] = await db
     .select()
     .from(attendance)
     .where(and(eq(attendance.employeeId, employeeId), eq(attendance.workDate, day)))
-    .get();
+    .limit(1);
   if (!current || current.leftAt != null || current.away != null) return;
 
   let requestId: string | null = null;
   if (reasonRaw === "field") {
     requestId = requestIdRaw || null;
     if (!requestId) return;
-    const request = db
+    const [request] = await db
       .select({ id: requests.id, assigneeId: requests.assigneeId, status: requests.status })
       .from(requests)
       .where(eq(requests.id, requestId))
-      .get();
+      .limit(1);
     if (!request || request.assigneeId !== employeeId || request.status === "done") return;
   }
 
   const stamp = now.getTime();
-  db.update(attendance).set({ away: stamp }).where(eq(attendance.id, current.id)).run();
-  db.insert(outings)
-    .values({
-      id: crypto.randomUUID(),
-      employeeId,
-      workDate: day,
-      startedAt: stamp,
-      endedAt: null,
-      reason: reasonRaw,
-      requestId,
-    })
-    .run();
-  const livePhone = isTrackedEmployee(employeeId)
-    ? db
+  await db.update(attendance).set({ away: stamp }).where(eq(attendance.id, current.id));
+  await db.insert(outings).values({
+    id: crypto.randomUUID(),
+    employeeId,
+    workDate: day,
+    startedAt: stamp,
+    endedAt: null,
+    reason: reasonRaw,
+    requestId,
+  });
+  const [livePhone] = isTrackedEmployee(employeeId)
+    ? await db
         .select({
           source: positions.source,
           latitude: positions.latitude,
@@ -191,13 +188,14 @@ export async function leaveOffice(employeeId: string, reasonRaw: string, request
         })
         .from(positions)
         .where(eq(positions.employeeId, employeeId))
-        .get()
-    : null;
+        .limit(1)
+    : [null];
   const keepPhone =
     livePhone?.source === "phone" && livePhone.latitude != null && livePhone.longitude != null;
 
   if (!keepPhone) {
-    db.insert(positions)
+    await db
+      .insert(positions)
       .values({
         employeeId,
         place: "city",
@@ -219,8 +217,7 @@ export async function leaveOffice(employeeId: string, reasonRaw: string, request
           source: "sensor",
           updatedAt: stamp,
         },
-      })
-      .run();
+      });
   }
 }
 
@@ -229,17 +226,17 @@ export async function returnOffice(employeeId: string) {
   const now = new Date();
   const day = workDate(now);
   const db = await getDb();
-  const current = db
+  const [current] = await db
     .select()
     .from(attendance)
     .where(and(eq(attendance.employeeId, employeeId), eq(attendance.workDate, day)))
-    .get();
+    .limit(1);
   if (!current || current.leftAt != null || current.away == null) return;
 
-  db.update(attendance).set({ away: null }).where(eq(attendance.id, current.id)).run();
-  closeOpenOuting(db, employeeId, day, now.getTime());
+  await db.update(attendance).set({ away: null }).where(eq(attendance.id, current.id));
+  await closeOpenOuting(db, employeeId, day, now.getTime());
   if (!isTrackedEmployee(employeeId)) {
-    db.delete(positions).where(eq(positions.employeeId, employeeId)).run();
+    await db.delete(positions).where(eq(positions.employeeId, employeeId));
   }
 }
 
@@ -249,7 +246,7 @@ export async function missingAfterGrace(): Promise<{ ready: boolean; people: Mis
   if (!isLateArrival(now)) return { ready: false, people: [] };
 
   const db = await getDb();
-  const rows = db
+  const rows = await db
     .select({
       id: employees.id,
       fullName: employees.fullName,
@@ -265,8 +262,7 @@ export async function missingAfterGrace(): Promise<{ ready: boolean; people: Mis
       and(eq(attendance.employeeId, employees.id), eq(attendance.workDate, workDate(now))),
     )
     .where(eq(employees.role, "employee"))
-    .orderBy(sql`${employees.fullName} collate nocase`)
-    .all();
+    .orderBy(sql`lower(${employees.fullName})`);
 
   return {
     ready: true,

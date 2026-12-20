@@ -28,7 +28,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   if (!sessionId) return null;
 
   const db = await getDb();
-  const row = db
+  const [row] = await db
     .select({
       sessionId: sessions.id,
       expiresAt: sessions.expiresAt,
@@ -42,10 +42,10 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     .from(sessions)
     .innerJoin(employees, eq(sessions.employeeId, employees.id))
     .where(eq(sessions.id, sessionId))
-    .get();
+    .limit(1);
 
   if (!row || row.expiresAt <= Date.now()) {
-    db.delete(sessions).where(eq(sessions.id, sessionId)).run();
+    await db.delete(sessions).where(eq(sessions.id, sessionId));
     return null;
   }
 
@@ -61,7 +61,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 
 export async function revokeEmployeeSessions(employeeId: string) {
   const db = await getDb();
-  db.delete(sessions).where(eq(sessions.employeeId, employeeId)).run();
+  await db.delete(sessions).where(eq(sessions.employeeId, employeeId));
 }
 
 export async function startSession(employeeId: string) {
@@ -69,8 +69,8 @@ export async function startSession(employeeId: string) {
   const id = randomBytes(32).toString("hex");
   const expiresAt = Date.now() + WEEK_SECONDS * 1000;
 
-  db.delete(sessions).where(eq(sessions.employeeId, employeeId)).run();
-  db.insert(sessions).values({ id, employeeId, expiresAt }).run();
+  await db.delete(sessions).where(eq(sessions.employeeId, employeeId));
+  await db.insert(sessions).values({ id, employeeId, expiresAt });
 
   const jar = await cookies();
   jar.set(COOKIE, id, {
@@ -87,7 +87,7 @@ export async function endSession() {
   const sessionId = jar.get(COOKIE)?.value;
   if (sessionId) {
     const db = await getDb();
-    db.delete(sessions).where(eq(sessions.id, sessionId)).run();
+    await db.delete(sessions).where(eq(sessions.id, sessionId));
   }
   jar.delete(COOKIE);
 }

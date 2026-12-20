@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import Database from "better-sqlite3";
+import pg from "pg";
+
+pg.types.setTypeParser(20, (value) => Number(value));
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ZONE = "Asia/Tashkent";
@@ -35,20 +37,15 @@ export function readToken() {
   return String(process.env.MCP_TOKEN ?? "").trim();
 }
 
-function dbFile() {
-  return process.env.OFFICE_DB || path.join(ROOT, "data", "office.db");
-}
+let pool;
 
-function openDb() {
-  const file = dbFile();
-  if (!fs.existsSync(file)) {
-    throw new Error("База офиса не найдена. Сначала запустите сайт, чтобы появился файл data/office.db.");
+function getPool() {
+  const url = String(process.env.DATABASE_URL ?? "").trim();
+  if (!url) {
+    throw new Error("База офиса не найдена. Сначала задайте DATABASE_URL в .env.local.");
   }
-  const sqlite = new Database(file);
-  sqlite.pragma("journal_mode = WAL");
-  sqlite.pragma("foreign_keys = ON");
-  sqlite.pragma("busy_timeout = 5000");
-  return sqlite;
+  if (!pool) pool = new pg.Pool({ connectionString: url });
+  return pool;
 }
 
 function parts(instant) {
@@ -157,32 +154,32 @@ function placeOf(row, presence) {
   };
 }
 
-function staffRows(db, today) {
-  return db
-    .prepare(
-      `SELECT
-         e.id,
-         e.full_name,
-         e.job_title,
-         e.login,
-         e.role,
-         d.label AS desk_label,
-         d.computer_label,
-         a.arrived_at,
-         a.left_at,
-         a.away,
-         p.place,
-         p.x,
-         p.y,
-         p.latitude,
-         p.longitude
-       FROM employees e
-       LEFT JOIN desks d ON d.id = e.desk_id
-       LEFT JOIN attendance a ON a.employee_id = e.id AND a.work_date = ?
-       LEFT JOIN positions p ON p.employee_id = e.id
-       ORDER BY e.full_name COLLATE NOCASE`,
-    )
-    .all(today);
+async function staffRows(today) {
+  const result = await getPool().query(
+    `SELECT
+       e.id,
+       e.full_name,
+       e.job_title,
+       e.login,
+       e.role,
+       d.label AS desk_label,
+       d.computer_label,
+       a.arrived_at,
+       a.left_at,
+       a.away,
+       p.place,
+       p.x,
+       p.y,
+       p.latitude,
+       p.longitude
+     FROM employees e
+     LEFT JOIN desks d ON d.id = e.desk_id
+     LEFT JOIN attendance a ON a.employee_id = e.id AND a.work_date = $1
+     LEFT JOIN positions p ON p.employee_id = e.id
+     ORDER BY lower(e.full_name)`,
+    [today],
+  );
+  return result.rows;
 }
 
 function publicPerson(row) {
@@ -205,18 +202,13 @@ function publicPerson(row) {
   };
 }
 
-export function listWhereabouts() {
-  const db = openDb();
-  try {
-    const today = workDate(new Date());
-    const people = staffRows(db, today).map(publicPerson);
-    return { date: formatWorkDate(today), people };
-  } finally {
-    db.close();
-  }
+export async function listWhereabouts() {
+  const today = workDate(new Date());
+  const people = (await staffRows(today)).map(publicPerson);
+  return { date: formatWorkDate(today), people };
 }
 
-export function findEmployee(name) {
+export async function findEmployee(name) {
   const query = String(name ?? "").trim();
   if (query.length < 2) {
     return {
@@ -226,57 +218,47 @@ export function findEmployee(name) {
     };
   }
 
-  const db = openDb();
-  try {
-    const today = workDate(new Date());
-    const needle = query.toLocaleLowerCase("ru");
-    const matches = staffRows(db, today)
-      .filter((row) => {
-        const fullName = String(row.full_name).toLocaleLowerCase("ru");
-        const login = String(row.login).toLocaleLowerCase("ru");
-        return fullName.includes(needle) || login.includes(needle);
-      })
-      .map(publicPerson);
+  const today = workDate(new Date());
+  const needle = query.toLocaleLowerCase("ru");
+  const matches = (await staffRows(today))
+    .filter((row) => {
+      const fullName = String(row.full_name).toLocaleLowerCase("ru");
+      const login = String(row.login).toLocaleLowerCase("ru");
+      return fullName.includes(needle) || login.includes(needle);
+    })
+    .map(publicPerson);
 
-    if (matches.length === 0) {
-      return {
-        ok: false,
-        error: "Сотрудник не найден",
-        message: `По запросу «${query}» никого нет. Проверьте имя или логин.`,
-      };
-    }
-    return { ok: true, count: matches.length, people: matches };
-  } finally {
-    db.close();
-  }
-}
-
-export function listLateToday() {
-  const db = openDb();
-  try {
-    const today = workDate(new Date());
-    const late = staffRows(db, today)
-      .filter((row) => row.arrived_at != null && lateMinutes(new Date(row.arrived_at)) > 0)
-      .map((row) => ({
-        name: row.full_name,
-        job: row.job_title,
-        arrivedAt: formatClock(row.arrived_at),
-        lateMinutes: lateMinutes(new Date(row.arrived_at)),
-        status: presenceOf(row).label,
-      }));
-
+  if (matches.length === 0) {
     return {
-      date: formatWorkDate(today),
-      count: late.length,
-      people: late,
-      message: late.length === 0 ? "Сегодня опоздавших нет." : undefined,
+      ok: false,
+      error: "Сотрудник не найден",
+      message: `По запросу «${query}» никого нет. Проверьте имя или логин.`,
     };
-  } finally {
-    db.close();
   }
+  return { ok: true, count: matches.length, people: matches };
 }
 
-export function attendanceSummary(fromRaw, toRaw) {
+export async function listLateToday() {
+  const today = workDate(new Date());
+  const late = (await staffRows(today))
+    .filter((row) => row.arrived_at != null && lateMinutes(new Date(row.arrived_at)) > 0)
+    .map((row) => ({
+      name: row.full_name,
+      job: row.job_title,
+      arrivedAt: formatClock(row.arrived_at),
+      lateMinutes: lateMinutes(new Date(row.arrived_at)),
+      status: presenceOf(row).label,
+    }));
+
+  return {
+    date: formatWorkDate(today),
+    count: late.length,
+    people: late,
+    message: late.length === 0 ? "Сегодня опоздавших нет." : undefined,
+  };
+}
+
+export async function attendanceSummary(fromRaw, toRaw) {
   const from = parseDay(String(fromRaw ?? "").trim());
   const to = parseDay(String(toRaw ?? "").trim());
   if (!from || !to) {
@@ -303,20 +285,19 @@ export function attendanceSummary(fromRaw, toRaw) {
     };
   }
 
-  const db = openDb();
+  const pool = getPool();
   try {
-    const people = db
-      .prepare("SELECT id, full_name FROM employees ORDER BY full_name COLLATE NOCASE")
-      .all();
-    const days = db
-      .prepare(
+    const people = (await pool.query("SELECT id, full_name FROM employees ORDER BY lower(full_name)")).rows;
+    const days = (
+      await pool.query(
         `SELECT a.employee_id, e.full_name, a.work_date, a.arrived_at, a.left_at
          FROM attendance a
          JOIN employees e ON e.id = a.employee_id
-         WHERE a.work_date >= ? AND a.work_date <= ?
-         ORDER BY a.work_date, e.full_name COLLATE NOCASE`,
+         WHERE a.work_date >= $1 AND a.work_date <= $2
+         ORDER BY a.work_date, lower(e.full_name)`,
+        [from, to],
       )
-      .all(from, to);
+    ).rows;
 
     const summary = people.map((person) => {
       const own = days.filter((day) => day.employee_id === person.id);
@@ -341,33 +322,33 @@ export function attendanceSummary(fromRaw, toRaw) {
       to: formatWorkDate(to),
       people: summary,
     };
-  } finally {
-    db.close();
+  } catch (error) {
+    throw error;
   }
 }
 
-function busyIds(db) {
-  const rows = db
-    .prepare(
+async function busyIds() {
+  const rows = (
+    await getPool().query(
       `SELECT DISTINCT assignee_id AS id
        FROM requests
        WHERE assignee_id IS NOT NULL AND status IN ('assigned', 'in_progress')`,
     )
-    .all();
+  ).rows;
   return new Set(rows.map((row) => row.id));
 }
 
-function findRequests(db, query) {
+async function findRequests(query) {
   const needle = query.toLocaleLowerCase("ru");
-  const rows = db
-    .prepare(
+  const rows = (
+    await getPool().query(
       `SELECT r.id, r.description, r.status, r.assignee_id, r.due_on,
               c.name AS client_name, e.full_name AS assignee_name
        FROM requests r
        JOIN clients c ON c.id = r.client_id
        LEFT JOIN employees e ON e.id = r.assignee_id`,
     )
-    .all();
+  ).rows;
   const exact = rows.filter((row) => row.id === query);
   if (exact.length > 0) return exact;
   return rows.filter((row) => {
@@ -377,7 +358,7 @@ function findRequests(db, query) {
   });
 }
 
-export function assignRequestToFreeStaff({ request, employee }) {
+export async function assignRequestToFreeStaff({ request, employee }) {
   const requestQuery = String(request ?? "").trim();
   const employeeQuery = String(employee ?? "").trim();
   if (requestQuery.length < 2) {
@@ -388,9 +369,8 @@ export function assignRequestToFreeStaff({ request, employee }) {
     };
   }
 
-  const db = openDb();
   try {
-    const found = findRequests(db, requestQuery);
+    const found = await findRequests(requestQuery);
     if (found.length === 0) {
       return {
         ok: false,
@@ -423,8 +403,9 @@ export function assignRequestToFreeStaff({ request, employee }) {
     }
 
     const today = workDate(new Date());
-    const busy = busyIds(db);
-    const inOffice = staffRows(db, today).filter(
+    const busy = await busyIds();
+    const staff = await staffRows(today);
+    const inOffice = staff.filter(
       (row) => row.role === "employee" && presenceOf(row).code === "in",
     );
     const free = inOffice.filter((row) => !busy.has(row.id));
@@ -432,7 +413,7 @@ export function assignRequestToFreeStaff({ request, employee }) {
     let chosen = null;
     if (employeeQuery) {
       const needle = employeeQuery.toLocaleLowerCase("ru");
-      const named = staffRows(db, today).filter((row) => {
+      const named = staff.filter((row) => {
         const fullName = String(row.full_name).toLocaleLowerCase("ru");
         const login = String(row.login).toLocaleLowerCase("ru");
         return fullName.includes(needle) || login === needle;
@@ -488,7 +469,10 @@ export function assignRequestToFreeStaff({ request, employee }) {
       chosen = free[0];
     }
 
-    db.prepare("UPDATE requests SET assignee_id = ?, status = 'assigned' WHERE id = ?").run(chosen.id, target.id);
+    await getPool().query("UPDATE requests SET assignee_id = $1, status = 'assigned' WHERE id = $2", [
+      chosen.id,
+      target.id,
+    ]);
     return {
       ok: true,
       request: {
@@ -504,7 +488,7 @@ export function assignRequestToFreeStaff({ request, employee }) {
         status: "В офисе",
       },
     };
-  } finally {
-    db.close();
+  } catch (error) {
+    throw error;
   }
 }

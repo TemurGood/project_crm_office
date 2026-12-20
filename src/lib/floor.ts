@@ -44,31 +44,30 @@ function isKind(value: string): value is ZoneKind {
 
 export async function getFloor() {
   const db = await getDb();
-  const plan = db
+  const [plan] = await db
     .select({ mime: floorPlan.mime, updatedAt: floorPlan.updatedAt })
     .from(floorPlan)
     .where(eq(floorPlan.id, "main"))
-    .get();
-  const deskRows = db
-    .select({
-      id: desks.id,
-      label: desks.label,
-      computerLabel: desks.computerLabel,
-      x: desks.x,
-      y: desks.y,
-      employeeId: employees.id,
-      employeeName: employees.fullName,
-    })
-    .from(desks)
-    .leftJoin(employees, eq(employees.deskId, desks.id))
-    .all()
-    .sort((a, b) => Number(a.label) - Number(b.label));
-  const zoneRows = db.select().from(zones).all();
-  const people = db
+    .limit(1);
+  const deskRows = (
+    await db
+      .select({
+        id: desks.id,
+        label: desks.label,
+        computerLabel: desks.computerLabel,
+        x: desks.x,
+        y: desks.y,
+        employeeId: employees.id,
+        employeeName: employees.fullName,
+      })
+      .from(desks)
+      .leftJoin(employees, eq(employees.deskId, desks.id))
+  ).sort((a, b) => Number(a.label) - Number(b.label));
+  const zoneRows = await db.select().from(zones);
+  const people = await db
     .select({ id: employees.id, fullName: employees.fullName })
     .from(employees)
-    .orderBy(employees.fullName)
-    .all();
+    .orderBy(employees.fullName);
 
   return {
     hasImage: Boolean(plan?.mime),
@@ -81,11 +80,12 @@ export async function getFloor() {
 
 export async function readFloorImage() {
   const db = await getDb();
-  return db
+  const [plan] = await db
     .select({ mime: floorPlan.mime, image: floorPlan.image })
     .from(floorPlan)
     .where(eq(floorPlan.id, "main"))
-    .get();
+    .limit(1);
+  return plan;
 }
 
 function imageMime(bytes: Buffer) {
@@ -122,26 +122,26 @@ export async function saveFloorImage(actorRole: Role, file: File): Promise<Floor
   if (!mime) return "file";
 
   const db = await getDb();
-  db.update(floorPlan)
+  await db
+    .update(floorPlan)
     .set({ mime, image, updatedAt: Date.now() })
-    .where(eq(floorPlan.id, "main"))
-    .run();
+    .where(eq(floorPlan.id, "main"));
   return null;
 }
 
 async function labelTaken(label: string, exceptId?: string) {
   const db = await getDb();
-  const row = db
+  const [row] = await db
     .select({ id: desks.id })
     .from(desks)
     .where(exceptId ? and(eq(desks.label, label), ne(desks.id, exceptId)) : eq(desks.label, label))
-    .get();
+    .limit(1);
   return Boolean(row);
 }
 
 async function computerTaken(computerLabel: string, exceptId?: string) {
   const db = await getDb();
-  const row = db
+  const [row] = await db
     .select({ id: desks.id })
     .from(desks)
     .where(
@@ -149,7 +149,7 @@ async function computerTaken(computerLabel: string, exceptId?: string) {
         ? and(eq(desks.computerLabel, computerLabel), ne(desks.id, exceptId))
         : eq(desks.computerLabel, computerLabel),
     )
-    .get();
+    .limit(1);
   return Boolean(row);
 }
 
@@ -169,23 +169,23 @@ export async function saveDesk(actorRole: Role, formData: FormData): Promise<Flo
 
   const db = await getDb();
   if (employeeId) {
-    const person = db.select({ id: employees.id }).from(employees).where(eq(employees.id, employeeId)).get();
+    const [person] = await db.select({ id: employees.id }).from(employees).where(eq(employees.id, employeeId)).limit(1);
     if (!person) return "invalid";
   }
 
   const id = existingId || crypto.randomUUID();
   if (existingId) {
-    const current = db.select({ id: desks.id }).from(desks).where(eq(desks.id, existingId)).get();
+    const [current] = await db.select({ id: desks.id }).from(desks).where(eq(desks.id, existingId)).limit(1);
     if (!current) return "invalid";
-    db.update(desks).set({ label, computerLabel, x, y }).where(eq(desks.id, id)).run();
+    await db.update(desks).set({ label, computerLabel, x, y }).where(eq(desks.id, id));
   } else {
-    db.insert(desks).values({ id, label, computerLabel, x, y }).run();
+    await db.insert(desks).values({ id, label, computerLabel, x, y });
   }
 
-  db.update(employees).set({ deskId: null }).where(eq(employees.deskId, id)).run();
+  await db.update(employees).set({ deskId: null }).where(eq(employees.deskId, id));
   if (employeeId) {
-    db.update(employees).set({ deskId: null }).where(eq(employees.id, employeeId)).run();
-    db.update(employees).set({ deskId: id }).where(eq(employees.id, employeeId)).run();
+    await db.update(employees).set({ deskId: null }).where(eq(employees.id, employeeId));
+    await db.update(employees).set({ deskId: id }).where(eq(employees.id, employeeId));
   }
   return null;
 }
@@ -198,9 +198,9 @@ export async function moveDesk(actorRole: Role, formData: FormData): Promise<Flo
   if (!id || x === null || y === null) return "invalid";
 
   const db = await getDb();
-  const current = db.select({ id: desks.id }).from(desks).where(eq(desks.id, id)).get();
+  const [current] = await db.select({ id: desks.id }).from(desks).where(eq(desks.id, id)).limit(1);
   if (!current) return "invalid";
-  db.update(desks).set({ x, y }).where(eq(desks.id, id)).run();
+  await db.update(desks).set({ x, y }).where(eq(desks.id, id));
   return null;
 }
 
@@ -209,8 +209,8 @@ export async function removeDesk(actorRole: Role, formData: FormData): Promise<F
   const id = String(formData.get("id") ?? "");
   if (!id) return "invalid";
   const db = await getDb();
-  db.update(employees).set({ deskId: null }).where(eq(employees.deskId, id)).run();
-  db.delete(desks).where(eq(desks.id, id)).run();
+  await db.update(employees).set({ deskId: null }).where(eq(employees.deskId, id));
+  await db.delete(desks).where(eq(desks.id, id));
   return null;
 }
 
@@ -225,16 +225,14 @@ export async function saveZone(actorRole: Role, formData: FormData): Promise<Flo
   if (width < 4 || height < 4) return "invalid";
 
   const db = await getDb();
-  db.insert(zones)
-    .values({
-      id: crypto.randomUUID(),
-      kind,
-      x,
-      y,
-      width: Math.min(width, 100 - x),
-      height: Math.min(height, 100 - y),
-    })
-    .run();
+  await db.insert(zones).values({
+    id: crypto.randomUUID(),
+    kind,
+    x,
+    y,
+    width: Math.min(width, 100 - x),
+    height: Math.min(height, 100 - y),
+  });
   return null;
 }
 
@@ -243,6 +241,6 @@ export async function removeZone(actorRole: Role, formData: FormData): Promise<F
   const id = String(formData.get("id") ?? "");
   if (!id) return "invalid";
   const db = await getDb();
-  db.delete(zones).where(eq(zones.id, id)).run();
+  await db.delete(zones).where(eq(zones.id, id));
   return null;
 }

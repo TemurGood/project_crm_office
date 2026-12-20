@@ -44,16 +44,13 @@ function percent(value: number | undefined) {
   return Math.round(Math.min(100, Math.max(0, value)) * 10) / 10;
 }
 
-function openModes(now: Date) {
-  const db = getDb();
-  return db.then((database) => {
-    const rows = database
-      .select({ employeeId: attendance.employeeId, away: attendance.away })
-      .from(attendance)
-      .where(and(eq(attendance.workDate, workDate(now)), isNull(attendance.leftAt)))
-      .all();
-    return new Map(rows.map((row) => [row.employeeId, row.away == null ? "office" : "city"] as const));
-  });
+async function openModes(now: Date) {
+  const database = await getDb();
+  const rows = await database
+    .select({ employeeId: attendance.employeeId, away: attendance.away })
+    .from(attendance)
+    .where(and(eq(attendance.workDate, workDate(now)), isNull(attendance.leftAt)));
+  return new Map(rows.map((row) => [row.employeeId, row.away == null ? "office" : "city"] as const));
 }
 
 export async function recordPoints(source: PositionSource, incoming: IncomingPoint[]) {
@@ -66,7 +63,7 @@ export async function recordPoints(source: PositionSource, incoming: IncomingPoi
   for (const point of incoming) {
     const expected = modes.get(point.employeeId);
     if (!expected || point.place !== expected) {
-      db.delete(positions).where(eq(positions.employeeId, point.employeeId)).run();
+      await db.delete(positions).where(eq(positions.employeeId, point.employeeId));
       continue;
     }
 
@@ -74,7 +71,8 @@ export async function recordPoints(source: PositionSource, incoming: IncomingPoi
       const x = percent(point.x);
       const y = percent(point.y);
       if (x == null || y == null) continue;
-      db.insert(positions)
+      await db
+        .insert(positions)
         .values({
           employeeId: point.employeeId,
           place: "office",
@@ -88,8 +86,7 @@ export async function recordPoints(source: PositionSource, incoming: IncomingPoi
         .onConflictDoUpdate({
           target: positions.employeeId,
           set: { place: "office", x, y, latitude: null, longitude: null, source, updatedAt: now },
-        })
-        .run();
+        });
       continue;
     }
 
@@ -99,7 +96,8 @@ export async function recordPoints(source: PositionSource, incoming: IncomingPoi
     if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) continue;
     const lat = Math.round(latitude * 1e5) / 1e5;
     const lng = Math.round(longitude * 1e5) / 1e5;
-    db.insert(positions)
+    await db
+      .insert(positions)
       .values({
         employeeId: point.employeeId,
         place: "city",
@@ -113,8 +111,7 @@ export async function recordPoints(source: PositionSource, incoming: IncomingPoi
       .onConflictDoUpdate({
         target: positions.employeeId,
         set: { place: "city", x: null, y: null, latitude: lat, longitude: lng, source, updatedAt: now },
-      })
-      .run();
+      });
   }
 }
 
@@ -127,14 +124,15 @@ export async function recordPhone(employeeId: string, latitude: number, longitud
   const db = await getDb();
   const open = (await openModes(new Date())).has(employeeId);
   if (!open) {
-    db.delete(positions).where(eq(positions.employeeId, employeeId)).run();
+    await db.delete(positions).where(eq(positions.employeeId, employeeId));
     return false;
   }
 
   const lat = Math.round(latitude * 1e5) / 1e5;
   const lng = Math.round(longitude * 1e5) / 1e5;
   const now = Date.now();
-  db.insert(positions)
+  await db
+    .insert(positions)
     .values({
       employeeId,
       place: "city",
@@ -148,21 +146,20 @@ export async function recordPhone(employeeId: string, latitude: number, longitud
     .onConflictDoUpdate({
       target: positions.employeeId,
       set: { place: "city", x: null, y: null, latitude: lat, longitude: lng, source: "phone", updatedAt: now },
-    })
-    .run();
+    });
   return true;
 }
 
 export async function clearPosition(employeeId: string) {
   const db = await getDb();
-  db.delete(positions).where(eq(positions.employeeId, employeeId)).run();
+  await db.delete(positions).where(eq(positions.employeeId, employeeId));
 }
 
 export async function listLive(): Promise<LivePoint[]> {
   await connection();
   const db = await getDb();
   const today = workDate(new Date());
-  const rows = db
+  const rows = await db
     .select({
       employeeId: positions.employeeId,
       name: employees.fullName,
@@ -180,13 +177,12 @@ export async function listLive(): Promise<LivePoint[]> {
     .leftJoin(
       attendance,
       and(eq(attendance.employeeId, positions.employeeId), eq(attendance.workDate, today)),
-    )
-    .all();
+    );
 
   const visible: LivePoint[] = [];
   for (const row of rows) {
     if (row.workDate !== today || row.leftAt != null) {
-      db.delete(positions).where(eq(positions.employeeId, row.employeeId)).run();
+      await db.delete(positions).where(eq(positions.employeeId, row.employeeId));
       continue;
     }
     visible.push({

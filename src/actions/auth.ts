@@ -24,14 +24,14 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   if (loginBlocked(limitKey)) return { error: "invalid" };
 
   const db = await getDb();
-  const user = db
+  const [user] = await db
     .select({
       id: employees.id,
       passwordHash: employees.passwordHash,
     })
     .from(employees)
     .where(eq(employees.login, loginName))
-    .get();
+    .limit(1);
 
   const matches = await bcrypt.compare(password, user?.passwordHash ?? dummyHash);
   if (!user || !matches) {

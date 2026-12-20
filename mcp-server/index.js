@@ -32,9 +32,9 @@ function errorResult(payload) {
   };
 }
 
-function runTool(work) {
+async function runTool(work) {
   try {
-    const payload = work();
+    const payload = await work();
     if (payload && payload.ok === false) return errorResult(payload);
     return textResult(payload);
   } catch (err) {

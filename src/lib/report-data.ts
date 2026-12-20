@@ -21,12 +21,11 @@ export function parseReportRange(from: string | null, to: string | null) {
 export async function reportFile(from: string, to: string, labels: ReportLabels) {
   await connection();
   const db = await getDb();
-  const people = db
+  const people = await db
     .select({ id: employees.id, name: employees.fullName })
     .from(employees)
-    .orderBy(sql`${employees.fullName} collate nocase`)
-    .all();
-  const days = db
+    .orderBy(sql`lower(${employees.fullName})`);
+  const days = await db
     .select({
       employeeId: attendance.employeeId,
       employeeName: employees.fullName,
@@ -37,9 +36,8 @@ export async function reportFile(from: string, to: string, labels: ReportLabels)
     })
     .from(attendance)
     .innerJoin(employees, eq(employees.id, attendance.employeeId))
-    .where(and(gte(attendance.workDate, from), lte(attendance.workDate, to)))
-    .all();
-  const trips = db
+    .where(and(gte(attendance.workDate, from), lte(attendance.workDate, to)));
+  const trips = await db
     .select({
       employeeId: outings.employeeId,
       workDate: outings.workDate,
@@ -47,8 +45,7 @@ export async function reportFile(from: string, to: string, labels: ReportLabels)
       endedAt: outings.endedAt,
     })
     .from(outings)
-    .where(and(gte(outings.workDate, from), lte(outings.workDate, to)))
-    .all();
+    .where(and(gte(outings.workDate, from), lte(outings.workDate, to)));
 
   const slices: DaySlice[] = days.map((day) => {
     const outside: OutsideSpan[] = trips

@@ -32,7 +32,7 @@ export async function officeLive(): Promise<OfficeLive> {
   const db = await getDb();
   const today = workDate(new Date());
   const floor = await getFloor();
-  const rows = db
+  const rows = await db
     .select({
       id: employees.id,
       name: employees.fullName,
@@ -53,8 +53,7 @@ export async function officeLive(): Promise<OfficeLive> {
     )
     .leftJoin(desks, eq(employees.deskId, desks.id))
     .leftJoin(positions, eq(positions.employeeId, employees.id))
-    .where(isNull(attendance.away))
-    .all();
+    .where(isNull(attendance.away));
 
   const people: OfficeLivePerson[] = [];
   for (const row of rows) {
