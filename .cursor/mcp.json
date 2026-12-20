@@ -3,8 +3,14 @@
     "office-crm": {
       "type": "stdio",
       "command": "node",
-      "args": ["${workspaceFolder}/mcp-server/index.js", "--stdio"],
+      "args": [
+        "${workspaceFolder}/mcp-server/index.js",
+        "--stdio"
+      ],
       "envFile": "${workspaceFolder}/.env.local"
+    },
+    "Neon": {
+      "url": "https://mcp.neon.tech/mcp"
     }
   }
 }
