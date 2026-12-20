@@ -5,7 +5,7 @@ import { and, eq, ne, sql } from "drizzle-orm";
 import { connection } from "next/server";
 
 import { getDb } from "@/db";
-import { attendance, desks, employees, type Role } from "@/db/schema";
+import { attendance, desks, employees, sessions, type Role } from "@/db/schema";
 import { isLateArrival, workDate } from "@/lib/day";
 import type { DeskChoice, PublicEmployee } from "@/lib/public-types";
 
@@ -196,6 +196,10 @@ export async function updateEmployee(
     })
     .where(eq(employees.id, id))
     .run();
+
+  if (passwordHash) {
+    db.delete(sessions).where(eq(sessions.employeeId, id)).run();
+  }
 
   return null;
 }

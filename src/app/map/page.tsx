@@ -3,11 +3,11 @@ import { Suspense } from "react";
 
 import { CityLiveMap } from "@/components/city-live-map";
 import { OfficeFrame } from "@/components/office-frame";
-import { openForStaff } from "@/lib/attendance";
+import { openForMap } from "@/lib/attendance";
 import { cityLive } from "@/lib/city-live";
 
 async function MapScreen() {
-  await openForStaff();
+  await openForMap();
   const [live, t] = await Promise.all([cityLive(), getTranslations("cityMap")]);
 
   return (

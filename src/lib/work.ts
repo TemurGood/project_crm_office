@@ -49,6 +49,7 @@ export async function listPeople(): Promise<PersonOption[]> {
   return db
     .select({ id: employees.id, fullName: employees.fullName })
     .from(employees)
+    .where(eq(employees.role, "employee"))
     .orderBy(employees.fullName)
     .all();
 }
@@ -125,8 +126,12 @@ export async function createRequest(actorRole: Role, formData: FormData): Promis
   const client = db.select({ id: clients.id }).from(clients).where(eq(clients.id, clientId)).get();
   if (!client) return "invalid";
   if (assigneeId) {
-    const person = db.select({ id: employees.id }).from(employees).where(eq(employees.id, assigneeId)).get();
-    if (!person) return "invalid";
+    const person = db
+      .select({ id: employees.id, role: employees.role })
+      .from(employees)
+      .where(eq(employees.id, assigneeId))
+      .get();
+    if (!person || person.role !== "employee") return "invalid";
   }
 
   db.insert(requests)
@@ -155,8 +160,12 @@ export async function assignRequest(actorRole: Role, formData: FormData): Promis
     .from(requests)
     .where(eq(requests.id, requestId))
     .get();
-  const person = db.select({ id: employees.id }).from(employees).where(eq(employees.id, assigneeId)).get();
-  if (!request || !person) return "invalid";
+  const person = db
+    .select({ id: employees.id, role: employees.role })
+    .from(employees)
+    .where(eq(employees.id, assigneeId))
+    .get();
+  if (!request || !person || person.role !== "employee") return "invalid";
 
   db.update(requests)
     .set({

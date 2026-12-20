@@ -10,3 +10,10 @@ export async function GET() {
     headers: { "Cache-Control": "private, no-store" },
   });
 }
+
+export async function HEAD() {
+  const user = await getCurrentUser();
+  if (!user) return new Response(null, { status: 401 });
+  if (user.role !== "admin") return new Response(null, { status: 403 });
+  return new Response(null, { status: 204, headers: { "Cache-Control": "private, no-store" } });
+}

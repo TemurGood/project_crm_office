@@ -295,3 +295,12 @@ export async function openForStaff(): Promise<CurrentUser> {
   }
   return user;
 }
+
+export async function openForMap(): Promise<CurrentUser> {
+  const user = await openForStaff();
+  if (user.role === "employee") {
+    const day = await todayFor(user.id);
+    if (!day || day.leftAt != null) redirect("/");
+  }
+  return user;
+}

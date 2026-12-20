@@ -9,9 +9,12 @@ export async function POST(request: Request) {
     return Response.json({ error: "forbidden" }, { status: 403 });
   }
 
+  const raw = await request.text();
+  if (raw.length > 2048) return Response.json({ error: "invalid" }, { status: 400 });
+
   let body: unknown;
   try {
-    body = await request.json();
+    body = JSON.parse(raw);
   } catch {
     return Response.json({ error: "invalid" }, { status: 400 });
   }

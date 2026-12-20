@@ -16,6 +16,13 @@ export async function GET() {
     headers: {
       "Content-Type": plan.mime,
       "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
     },
   });
+}
+
+export async function HEAD() {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "admin") return new Response(null, { status: 404 });
+  return new Response(null, { status: 204, headers: { "Cache-Control": "private, no-store" } });
 }

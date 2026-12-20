@@ -72,6 +72,7 @@ export async function OfficeFrame({
       <nav className="mb-8 flex flex-wrap gap-2">
         {LINKS.filter((link) => {
           if (waiting && link.key !== "home") return false;
+          if (link.key === "map" && user.role === "employee" && day?.leftAt != null) return false;
           if ((link.key === "office" || link.key === "reports") && user.role !== "admin") return false;
           return true;
         }).map((link) => (

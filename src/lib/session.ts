@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 
 import { getDb } from "@/db";
 import { employees, sessions, type Role } from "@/db/schema";
+import { requestIsHttps } from "@/lib/request-guard";
 
 const COOKIE = "office_session";
 const WEEK_SECONDS = 60 * 60 * 24 * 7;
@@ -58,18 +59,24 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   };
 }
 
+export async function revokeEmployeeSessions(employeeId: string) {
+  const db = await getDb();
+  db.delete(sessions).where(eq(sessions.employeeId, employeeId)).run();
+}
+
 export async function startSession(employeeId: string) {
   const db = await getDb();
   const id = randomBytes(32).toString("hex");
   const expiresAt = Date.now() + WEEK_SECONDS * 1000;
 
+  db.delete(sessions).where(eq(sessions.employeeId, employeeId)).run();
   db.insert(sessions).values({ id, employeeId, expiresAt }).run();
 
   const jar = await cookies();
   jar.set(COOKIE, id, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: process.env.NODE_ENV === "production" || (await requestIsHttps()),
     path: "/",
     maxAge: WEEK_SECONDS,
   });

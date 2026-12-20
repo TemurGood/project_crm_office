@@ -38,9 +38,10 @@ function runTool(work) {
     if (payload && payload.ok === false) return errorResult(payload);
     return textResult(payload);
   } catch (err) {
+    console.error(err);
     return errorResult({
       error: "Не получилось выполнить запрос",
-      message: err instanceof Error ? err.message : "Неизвестная ошибка сервера.",
+      message: "Сервер не смог обработать запрос.",
     });
   }
 }
@@ -68,7 +69,7 @@ function createServer() {
     "find_employee",
     "Найти сотрудника по имени или логину.",
     {
-      name: z.string().describe("Имя, часть имени или логин сотрудника"),
+      name: z.string().min(2).max(80).describe("Имя, часть имени или логин сотрудника"),
     },
     async ({ name }) => runTool(() => findEmployee(name)),
   );
@@ -83,8 +84,8 @@ function createServer() {
     "attendance_period",
     "Сводка прихода и ухода за период: кто когда пришёл, когда ушёл и на сколько минут опоздал.",
     {
-      from: z.string().describe("Начало периода, дата ГГГГ-ММ-ДД"),
-      to: z.string().describe("Конец периода, дата ГГГГ-ММ-ДД"),
+      from: z.string().max(10).describe("Начало периода, дата ГГГГ-ММ-ДД"),
+      to: z.string().max(10).describe("Конец периода, дата ГГГГ-ММ-ДД"),
     },
     async ({ from, to }) => runTool(() => attendanceSummary(from, to)),
   );
@@ -93,8 +94,8 @@ function createServer() {
     "assign_request",
     "Назначить заявку свободному сотруднику, который сейчас в офисе. Если сотрудник не указан, выбирается первый свободный.",
     {
-      request: z.string().describe("Номер заявки, имя клиента или часть описания"),
-      employee: z.string().optional().describe("Имя сотрудника, если нужно выбрать конкретного"),
+      request: z.string().min(2).max(120).describe("Номер заявки, имя клиента или часть описания"),
+      employee: z.string().max(80).optional().describe("Имя сотрудника, если нужно выбрать конкретного"),
     },
     async ({ request, employee }) => runTool(() => assignRequestToFreeStaff({ request, employee })),
   );
@@ -139,9 +140,20 @@ function checkAuth(req, res) {
   return true;
 }
 
+const MAX_BODY = 64 * 1024;
+
 async function readJsonBody(req) {
   const chunks = [];
-  for await (const chunk of req) chunks.push(chunk);
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY) {
+      const error = new Error("body too large");
+      error.code = "BODY_TOO_LARGE";
+      throw error;
+    }
+    chunks.push(chunk);
+  }
   const raw = Buffer.concat(chunks).toString("utf8");
   if (!raw) return undefined;
   return JSON.parse(raw);
@@ -168,8 +180,14 @@ async function handleMcp(req, res) {
   } catch (err) {
     console.error(err);
     if (!res.headersSent) {
-      res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify({ error: "Внутренняя ошибка", message: "Сервер не смог обработать запрос." }));
+      const tooLarge = err && err.code === "BODY_TOO_LARGE";
+      res.writeHead(tooLarge ? 413 : 500, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(
+        JSON.stringify({
+          error: tooLarge ? "Слишком большой запрос" : "Внутренняя ошибка",
+          message: "Сервер не смог обработать запрос.",
+        }),
+      );
     }
   }
 }
