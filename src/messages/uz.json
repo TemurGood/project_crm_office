@@ -147,15 +147,24 @@
   },
   "cityMap": {
     "title": "Shahar xaritasida",
-    "lead": "Ofis, ochiq arizalar va chiqqan, lekin kunini hali yopmagan xodimlar.",
-    "empty": "Hozir ofisdan tashqarida hech kim yo'q",
+    "lead": "Ofis, ochiq arizalar va chiqqan, lekin kunini hali yopmagan xodimlar. Sabina Yusupova kelganidan beri ko'rinadi: nuqta uning telefonidagi geolokatsiyadan keladi.",
+    "empty": "Hozir xaritada hech kim yo'q",
     "office": "Ofis",
     "request": "Ariza",
     "leftAt": "Chiqdi",
+    "inOffice": "Ofisda",
+    "lastPoint": "Nuqta",
     "lunch": "Tushlik",
     "field": "Ariza bo'yicha chiqish",
     "personal": "Shaxsiy",
     "fieldRequest": "ariza"
+  },
+  "gps": {
+    "sharing": "Telefon geolokatsiyasi yuborilmoqda. Nuqta shahar xaritasida ko'rinadi.",
+    "waiting": "Bu saytni telefonda oching va geolokatsiyaga ruxsat bering. Nuqta shu qurilmadan keladi.",
+    "denied": "Geolokatsiyaga ruxsat bering, aks holda harakat xaritada chiqmaydi.",
+    "unavailable": "Bu brauzer geolokatsiyani yubormaydi.",
+    "allow": "Geolokatsiyaga ruxsat berish"
   },
   "reports": {
     "title": "Hisobotlar",

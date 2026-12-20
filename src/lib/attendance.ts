@@ -10,6 +10,7 @@ import { isLateArrival, workDate } from "@/lib/day";
 import { OFFICE_POINT } from "@/lib/office-point";
 import type { OutingReason } from "@/lib/public-types";
 import { getCurrentUser, type CurrentUser } from "@/lib/session";
+import { isTrackedEmployee } from "@/lib/tracked";
 
 export type WorkDay = {
   arrivedAt: number;
@@ -181,20 +182,24 @@ export async function leaveOffice(employeeId: string, reasonRaw: string, request
       requestId,
     })
     .run();
-  db.insert(positions)
-    .values({
-      employeeId,
-      place: "city",
-      x: null,
-      y: null,
-      latitude: OFFICE_POINT.latitude,
-      longitude: OFFICE_POINT.longitude,
-      source: "sensor",
-      updatedAt: stamp,
-    })
-    .onConflictDoUpdate({
-      target: positions.employeeId,
-      set: {
+  const livePhone = isTrackedEmployee(employeeId)
+    ? db
+        .select({
+          source: positions.source,
+          latitude: positions.latitude,
+          longitude: positions.longitude,
+        })
+        .from(positions)
+        .where(eq(positions.employeeId, employeeId))
+        .get()
+    : null;
+  const keepPhone =
+    livePhone?.source === "phone" && livePhone.latitude != null && livePhone.longitude != null;
+
+  if (!keepPhone) {
+    db.insert(positions)
+      .values({
+        employeeId,
         place: "city",
         x: null,
         y: null,
@@ -202,9 +207,21 @@ export async function leaveOffice(employeeId: string, reasonRaw: string, request
         longitude: OFFICE_POINT.longitude,
         source: "sensor",
         updatedAt: stamp,
-      },
-    })
-    .run();
+      })
+      .onConflictDoUpdate({
+        target: positions.employeeId,
+        set: {
+          place: "city",
+          x: null,
+          y: null,
+          latitude: OFFICE_POINT.latitude,
+          longitude: OFFICE_POINT.longitude,
+          source: "sensor",
+          updatedAt: stamp,
+        },
+      })
+      .run();
+  }
 }
 
 export async function returnOffice(employeeId: string) {
@@ -221,7 +238,9 @@ export async function returnOffice(employeeId: string) {
 
   db.update(attendance).set({ away: null }).where(eq(attendance.id, current.id)).run();
   closeOpenOuting(db, employeeId, day, now.getTime());
-  db.delete(positions).where(eq(positions.employeeId, employeeId)).run();
+  if (!isTrackedEmployee(employeeId)) {
+    db.delete(positions).where(eq(positions.employeeId, employeeId)).run();
+  }
 }
 
 export async function missingAfterGrace(): Promise<{ ready: boolean; people: MissingPerson[] }> {

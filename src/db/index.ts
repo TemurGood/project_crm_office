@@ -6,9 +6,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 import * as schema from "@/db/schema";
-import { ensureFloor, seedIfEmpty, seedWork } from "@/db/seed";
+import { ensureFloor, ensureTrackedEmployee, seedIfEmpty, seedWork } from "@/db/seed";
 
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 const globalForDb = globalThis as { __officeDb?: OfficeDatabase; __officeSchema?: number };
 
 export type OfficeDatabase = ReturnType<typeof drizzle<typeof schema>>;
@@ -192,6 +192,7 @@ export async function getDb() {
     await seedIfEmpty(globalForDb.__officeDb);
     seedWork(globalForDb.__officeDb);
     ensureFloor(globalForDb.__officeDb);
+    await ensureTrackedEmployee(globalForDb.__officeDb);
   }
   return globalForDb.__officeDb;
 }

@@ -100,9 +100,12 @@ export type CityLivePerson = {
   name: string;
   latitude: number;
   longitude: number;
-  reason: OutingReason;
-  leftAt: string;
+  reason: OutingReason | null;
+  leftAt: string | null;
   requestName: string | null;
+  inOffice: boolean;
+  tracked: boolean;
+  markedAt: string | null;
 };
 
 export type CityLiveRequest = {

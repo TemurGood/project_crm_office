@@ -20,6 +20,8 @@ async function MapScreen() {
           office: t("office"),
           request: t("request"),
           leftAt: t("leftAt"),
+          inOffice: t("inOffice"),
+          lastPoint: t("lastPoint"),
           fieldRequest: t("fieldRequest"),
           reasons: {
             lunch: t("lunch"),

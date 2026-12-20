@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, isNotNull, isNull, ne } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { connection } from "next/server";
 
 import { getDb } from "@/db";
@@ -8,6 +8,7 @@ import { attendance, clients, employees, outings, positions, requests } from "@/
 import { formatClock, workDate } from "@/lib/day";
 import { OFFICE_POINT } from "@/lib/office-point";
 import type { CityLive, CityLivePerson, OutingReason } from "@/lib/public-types";
+import { TRACKED_EMPLOYEE_ID, isTrackedEmployee } from "@/lib/tracked";
 
 function isReason(value: string | null | undefined): value is OutingReason {
   return value === "lunch" || value === "field" || value === "personal";
@@ -40,6 +41,7 @@ export async function cityLive(): Promise<CityLive> {
       latitude: positions.latitude,
       longitude: positions.longitude,
       place: positions.place,
+      updatedAt: positions.updatedAt,
       reason: outings.reason,
       startedAt: outings.startedAt,
       endedAt: outings.endedAt,
@@ -52,7 +54,7 @@ export async function cityLive(): Promise<CityLive> {
         eq(attendance.employeeId, employees.id),
         eq(attendance.workDate, today),
         isNull(attendance.leftAt),
-        isNotNull(attendance.away),
+        or(isNotNull(attendance.away), eq(employees.id, TRACKED_EMPLOYEE_ID)),
       ),
     )
     .leftJoin(positions, eq(positions.employeeId, employees.id))
@@ -64,15 +66,21 @@ export async function cityLive(): Promise<CityLive> {
     .leftJoin(clients, eq(requests.clientId, clients.id))
     .all();
 
-  const people: CityLivePerson[] = peopleRows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    latitude: row.place === "city" && row.latitude != null ? row.latitude : OFFICE_POINT.latitude,
-    longitude: row.place === "city" && row.longitude != null ? row.longitude : OFFICE_POINT.longitude,
-    reason: isReason(row.reason) ? row.reason : "personal",
-    leftAt: formatClock(row.startedAt ?? row.away ?? Date.now()),
-    requestName: row.requestName,
-  }));
+  const people: CityLivePerson[] = peopleRows.map((row) => {
+    const away = row.away != null;
+    return {
+      id: row.id,
+      name: row.name,
+      latitude: row.place === "city" && row.latitude != null ? row.latitude : OFFICE_POINT.latitude,
+      longitude: row.place === "city" && row.longitude != null ? row.longitude : OFFICE_POINT.longitude,
+      reason: away ? (isReason(row.reason) ? row.reason : "personal") : null,
+      leftAt: away ? formatClock(row.startedAt ?? row.away ?? Date.now()) : null,
+      requestName: away ? row.requestName : null,
+      inOffice: !away,
+      tracked: isTrackedEmployee(row.id),
+      markedAt: row.updatedAt != null ? formatClock(row.updatedAt) : null,
+    };
+  });
 
   people.sort((a, b) => a.name.localeCompare(b.name, "ru"));
   return {

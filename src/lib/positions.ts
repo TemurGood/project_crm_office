@@ -10,6 +10,7 @@ import { getDb } from "@/db";
 import { attendance, employees, positions } from "@/db/schema";
 import { workDate } from "@/lib/day";
 import type { LivePoint, PositionPlace, PositionSource } from "@/lib/public-types";
+import { isTrackedEmployee } from "@/lib/tracked";
 
 export type IncomingPoint = {
   employeeId: string;
@@ -115,6 +116,41 @@ export async function recordPoints(source: PositionSource, incoming: IncomingPoi
       })
       .run();
   }
+}
+
+export async function recordPhone(employeeId: string, latitude: number, longitude: number) {
+  await connection();
+  if (!isTrackedEmployee(employeeId)) return false;
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) return false;
+  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) return false;
+
+  const db = await getDb();
+  const open = (await openModes(new Date())).has(employeeId);
+  if (!open) {
+    db.delete(positions).where(eq(positions.employeeId, employeeId)).run();
+    return false;
+  }
+
+  const lat = Math.round(latitude * 1e5) / 1e5;
+  const lng = Math.round(longitude * 1e5) / 1e5;
+  const now = Date.now();
+  db.insert(positions)
+    .values({
+      employeeId,
+      place: "city",
+      x: null,
+      y: null,
+      latitude: lat,
+      longitude: lng,
+      source: "phone",
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: positions.employeeId,
+      set: { place: "city", x: null, y: null, latitude: lat, longitude: lng, source: "phone", updatedAt: now },
+    })
+    .run();
+  return true;
 }
 
 export async function clearPosition(employeeId: string) {

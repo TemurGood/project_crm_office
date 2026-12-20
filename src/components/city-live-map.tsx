@@ -11,6 +11,8 @@ type Copy = {
   office: string;
   request: string;
   leftAt: string;
+  inOffice: string;
+  lastPoint: string;
   reasons: Record<OutingReason, string>;
   fieldRequest: string;
 };
@@ -69,10 +71,17 @@ export function CityLiveMap({ initial, copy }: { initial: CityLive; copy: Copy }
         latitude: person.latitude + shift,
         longitude: person.longitude + shift,
         title: person.name,
-        detail: [
-          `${copy.reasons[person.reason]}${person.requestName ? ` · ${copy.fieldRequest} ${person.requestName}` : ""}`,
-          `${copy.leftAt}: ${person.leftAt}`,
-        ].join(" · "),
+        detail: person.inOffice
+          ? [copy.inOffice, person.markedAt ? `${copy.lastPoint}: ${person.markedAt}` : null]
+              .filter(Boolean)
+              .join(" · ")
+          : [
+              `${person.reason ? copy.reasons[person.reason] : copy.inOffice}${person.requestName ? ` · ${copy.fieldRequest} ${person.requestName}` : ""}`,
+              person.leftAt ? `${copy.leftAt}: ${person.leftAt}` : null,
+              person.tracked && person.markedAt ? `${copy.lastPoint}: ${person.markedAt}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · "),
         kind: "person" as const,
       };
     }),

@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 
 import type { OfficeDatabase } from "@/db";
 import { clients, desks, employees, floorPlan, requests, zones } from "@/db/schema";
+import { TRACKED_EMPLOYEE_ID, TRACKED_LOGIN } from "@/lib/tracked";
 
 const PLACES = [
   { id: "desk-1", label: "1", x: 18, y: 22 },
@@ -65,6 +66,14 @@ const PEOPLE = [
     login: "dilnoza",
     role: "employee" as const,
     deskId: "desk-6",
+  },
+  {
+    id: TRACKED_EMPLOYEE_ID,
+    fullName: "Сабина Юсупова",
+    jobTitle: "Менеджер заявок",
+    login: TRACKED_LOGIN,
+    role: "employee" as const,
+    deskId: "desk-7",
   },
 ];
 
@@ -179,6 +188,81 @@ const TASHKENT_REQUESTS = [
     dueOn: "2026-12-30",
   },
 ] as const;
+
+const TRACKED_PERSON = {
+  id: TRACKED_EMPLOYEE_ID,
+  fullName: "Сабина Юсупова",
+  jobTitle: "Менеджер заявок",
+  login: TRACKED_LOGIN,
+  role: "employee" as const,
+};
+
+export async function ensureTrackedEmployee(db: OfficeDatabase) {
+  const existing = db
+    .select({ id: employees.id })
+    .from(employees)
+    .where(eq(employees.id, TRACKED_EMPLOYEE_ID))
+    .get();
+  if (existing) {
+    assignTrackedRequest(db);
+    return;
+  }
+
+  const loginTaken = db
+    .select({ id: employees.id })
+    .from(employees)
+    .where(eq(employees.login, TRACKED_LOGIN))
+    .get();
+  if (loginTaken) return;
+
+  const employeePassword = process.env.EMPLOYEE_PASSWORD;
+  const sample = db
+    .select({ passwordHash: employees.passwordHash })
+    .from(employees)
+    .where(eq(employees.role, "employee"))
+    .get();
+  const passwordHash = employeePassword
+    ? await bcrypt.hash(employeePassword, 12)
+    : sample?.passwordHash;
+  if (!passwordHash) return;
+
+  const deskFree = (deskId: string) =>
+    !db.select({ id: employees.id }).from(employees).where(eq(employees.deskId, deskId)).get();
+  const deskId = ["desk-7", "desk-8"].find((id) => {
+    const desk = db.select({ id: desks.id }).from(desks).where(eq(desks.id, id)).get();
+    return Boolean(desk) && deskFree(id);
+  });
+
+  db.insert(employees)
+    .values({
+      ...TRACKED_PERSON,
+      passwordHash,
+      deskId: deskId ?? null,
+    })
+    .run();
+  assignTrackedRequest(db);
+}
+
+function assignTrackedRequest(db: OfficeDatabase) {
+  const own = db
+    .select({ id: requests.id, status: requests.status })
+    .from(requests)
+    .where(eq(requests.assigneeId, TRACKED_EMPLOYEE_ID))
+    .all()
+    .some((row) => row.status !== "done");
+  if (own) return;
+
+  const request = db
+    .select({ id: requests.id, assigneeId: requests.assigneeId, status: requests.status })
+    .from(requests)
+    .where(eq(requests.id, "request-nonvoy-site"))
+    .get();
+  if (!request || request.status === "done" || request.assigneeId) return;
+  db.update(requests)
+    .set({ assigneeId: TRACKED_EMPLOYEE_ID, status: "assigned" })
+    .where(eq(requests.id, request.id))
+    .run();
+}
 
 function randomBetween(seed: { value: number }) {
   seed.value = (seed.value * 1664525 + 1013904223) % 4294967296;

@@ -5,8 +5,10 @@ import { redirect } from "next/navigation";
 import { finishWork } from "@/actions/attendance";
 import { logout } from "@/actions/auth";
 import { LocaleSwitch } from "@/components/locale-switch";
+import { PhoneTracker } from "@/components/phone-tracker";
 import { todayFor } from "@/lib/attendance";
 import { getCurrentUser } from "@/lib/session";
+import { isTrackedEmployee } from "@/lib/tracked";
 
 const LINKS = [
   { href: "/", key: "home" },
@@ -30,14 +32,16 @@ export async function OfficeFrame({
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const [nav, people, dayLabel, day] = await Promise.all([
+  const [nav, people, dayLabel, gps, day] = await Promise.all([
     getTranslations("nav"),
     getTranslations("employees"),
     getTranslations("attendance"),
+    getTranslations("gps"),
     user.role === "employee" ? todayFor(user.id) : Promise.resolve(null),
   ]);
   const canFinish = user.role === "employee" && day != null && day.leftAt == null;
   const waiting = user.role === "employee" && day == null;
+  const trackPhone = isTrackedEmployee(user.id) && canFinish;
 
   return (
     <main className="mx-auto min-h-dvh max-w-6xl px-5 py-8 sm:px-8">
@@ -83,6 +87,17 @@ export async function OfficeFrame({
           </Link>
         ))}
       </nav>
+      {trackPhone ? (
+        <PhoneTracker
+          copy={{
+            sharing: gps("sharing"),
+            waiting: gps("waiting"),
+            denied: gps("denied"),
+            unavailable: gps("unavailable"),
+            allow: gps("allow"),
+          }}
+        />
+      ) : null}
       {children}
     </main>
   );
