@@ -86,6 +86,10 @@ export const outings = sqliteTable("outings", {
   workDate: text("work_date").notNull(),
   startedAt: integer("started_at").notNull(),
   endedAt: integer("ended_at"),
+  reason: text("reason", { enum: ["lunch", "field", "personal"] })
+    .notNull()
+    .default("personal"),
+  requestId: text("request_id").references(() => requests.id),
 });
 
 export const positions = sqliteTable("positions", {

@@ -92,3 +92,29 @@ export type OfficeLive = {
   zones: OfficeLiveZone[];
   people: OfficeLivePerson[];
 };
+
+export type OutingReason = "lunch" | "field" | "personal";
+
+export type CityLivePerson = {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  reason: OutingReason;
+  leftAt: string;
+  requestName: string | null;
+};
+
+export type CityLiveRequest = {
+  id: string;
+  name: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+};
+
+export type CityLive = {
+  office: { latitude: number; longitude: number };
+  requests: CityLiveRequest[];
+  people: CityLivePerson[];
+};

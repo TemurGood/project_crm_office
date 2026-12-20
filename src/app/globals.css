@@ -53,3 +53,15 @@ select {
   background: var(--persimmon);
   box-shadow: 0 2px 8px rgb(20 34 28 / 0.35);
 }
+
+.office-pin.pin-office span {
+  background: var(--moss-deep);
+}
+
+.office-pin.pin-request span {
+  background: #2f5d9f;
+}
+
+.office-pin.pin-person span {
+  background: var(--persimmon);
+}

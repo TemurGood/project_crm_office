@@ -45,6 +45,7 @@ async function EmployeesScreen() {
           forbidden: t("forbidden"),
           presenceOff: t("presenceOff"),
           presenceIn: t("presenceIn"),
+          presenceOut: t("presenceOut"),
           late: t("late"),
         }}
       />

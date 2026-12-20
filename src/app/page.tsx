@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { AdminMissing, EmployeeDay } from "@/components/day-board";
 import { OfficeFrame } from "@/components/office-frame";
 import { OfficeMiniMap } from "@/components/office-mini-map";
-import { missingAfterGrace, ownDesk, todayFor } from "@/lib/attendance";
+import { fieldRequests, missingAfterGrace, ownDesk, todayFor } from "@/lib/attendance";
 import { formatClock } from "@/lib/day";
 import { officeLive } from "@/lib/office-live";
 import { zoneKinds, type ZoneKind } from "@/lib/public-types";
@@ -33,6 +33,14 @@ async function HomeScreen() {
     missingEmpty: t("missingEmpty"),
     tooEarly: t("tooEarly"),
     deskPrefix: desks("deskPrefix"),
+    lunch: t("lunch"),
+    field: t("field"),
+    personal: t("personal"),
+    leave: t("leave"),
+    returnOffice: t("returnOffice"),
+    pickRequest: t("pickRequest"),
+    noField: t("noField"),
+    outside: t("outside"),
   };
 
   if (user.role === "admin") {
@@ -62,8 +70,8 @@ async function HomeScreen() {
     );
   }
 
-  const [day, desk] = await Promise.all([todayFor(user.id), ownDesk(user.deskId)]);
-  const phase = !day ? "waiting" : day.leftAt == null ? "here" : "done";
+  const [day, desk, assigned] = await Promise.all([todayFor(user.id), ownDesk(user.deskId), fieldRequests(user.id)]);
+  const phase = !day ? "waiting" : day.leftAt != null ? "done" : day.away != null ? "away" : "here";
 
   return (
     <OfficeFrame title={t("title")} current="home">
@@ -76,6 +84,8 @@ async function HomeScreen() {
           arrived: day ? formatClock(day.arrivedAt) : null,
           left: day?.leftAt ? formatClock(day.leftAt) : null,
           late: day?.late ?? false,
+          reason: day?.reason ?? null,
+          requests: assigned,
         }}
       />
     </OfficeFrame>

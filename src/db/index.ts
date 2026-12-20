@@ -8,7 +8,7 @@ import path from "node:path";
 import * as schema from "@/db/schema";
 import { ensureFloor, seedIfEmpty, seedWork } from "@/db/seed";
 
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 const globalForDb = globalThis as { __officeDb?: OfficeDatabase; __officeSchema?: number };
 
 export type OfficeDatabase = ReturnType<typeof drizzle<typeof schema>>;
@@ -59,7 +59,9 @@ function createDatabase() {
       employee_id TEXT NOT NULL REFERENCES employees(id),
       work_date TEXT NOT NULL,
       started_at INTEGER NOT NULL,
-      ended_at INTEGER
+      ended_at INTEGER,
+      reason TEXT NOT NULL DEFAULT 'personal',
+      request_id TEXT REFERENCES requests(id)
     );
 
     CREATE TABLE IF NOT EXISTS positions (
@@ -119,6 +121,7 @@ function createDatabase() {
     sqlite.exec("ALTER TABLE desks ADD COLUMN computer_label TEXT NOT NULL DEFAULT ''");
   }
   ensureAttendanceAway(sqlite);
+  ensureOutingReason(sqlite);
 
   return drizzle(sqlite, { schema });
 }
@@ -127,6 +130,17 @@ function ensureAttendanceAway(sqlite: Database.Database) {
   const columns = sqlite.prepare("PRAGMA table_info(attendance)").all() as { name: string }[];
   if (columns.length > 0 && !columns.some((column) => column.name === "away")) {
     sqlite.exec("ALTER TABLE attendance ADD COLUMN away INTEGER");
+  }
+}
+
+function ensureOutingReason(sqlite: Database.Database) {
+  const columns = sqlite.prepare("PRAGMA table_info(outings)").all() as { name: string }[];
+  if (columns.length === 0) return;
+  if (!columns.some((column) => column.name === "reason")) {
+    sqlite.exec("ALTER TABLE outings ADD COLUMN reason TEXT NOT NULL DEFAULT 'personal'");
+  }
+  if (!columns.some((column) => column.name === "request_id")) {
+    sqlite.exec("ALTER TABLE outings ADD COLUMN request_id TEXT REFERENCES requests(id)");
   }
 }
 
@@ -149,7 +163,9 @@ function ensureRuntimeTables() {
       employee_id TEXT NOT NULL REFERENCES employees(id),
       work_date TEXT NOT NULL,
       started_at INTEGER NOT NULL,
-      ended_at INTEGER
+      ended_at INTEGER,
+      reason TEXT NOT NULL DEFAULT 'personal',
+      request_id TEXT REFERENCES requests(id)
     );
     CREATE TABLE IF NOT EXISTS positions (
       employee_id TEXT PRIMARY KEY NOT NULL REFERENCES employees(id),
@@ -163,6 +179,7 @@ function ensureRuntimeTables() {
     );
   `);
   ensureAttendanceAway(sqlite);
+  ensureOutingReason(sqlite);
   sqlite.close();
 }
 

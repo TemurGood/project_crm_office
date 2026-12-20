@@ -30,6 +30,7 @@ export type EmployeeCopy = {
   forbidden: string;
   presenceOff: string;
   presenceIn: string;
+  presenceOut: string;
   late: string;
 };
 
@@ -229,8 +230,8 @@ function EmployeeCard({
             {copy.desk}: {employee.deskLabel ? `${copy.deskPrefix} ${employee.deskLabel}` : copy.noDesk}
           </p>
           <p className="mt-2 text-sm">
-            <span className={employee.presence === "in" ? "text-moss" : "text-ink/60"}>
-              {employee.presence === "in" ? copy.presenceIn : copy.presenceOff}
+            <span className={employee.presence === "in" ? "text-moss" : employee.presence === "out" ? "text-persimmon" : "text-ink/60"}>
+              {employee.presence === "in" ? copy.presenceIn : employee.presence === "out" ? copy.presenceOut : copy.presenceOff}
             </span>
             {employee.late ? <span className="text-persimmon"> · {copy.late}</span> : null}
           </p>

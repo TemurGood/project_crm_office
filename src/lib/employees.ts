@@ -32,6 +32,7 @@ export async function listEmployees(): Promise<PublicEmployee[]> {
       deskLabel: desks.label,
       arrivedAt: attendance.arrivedAt,
       leftAt: attendance.leftAt,
+      away: attendance.away,
     })
     .from(employees)
     .leftJoin(desks, eq(employees.deskId, desks.id))
@@ -47,7 +48,7 @@ export async function listEmployees(): Promise<PublicEmployee[]> {
     role: row.role,
     deskId: row.deskId,
     deskLabel: row.deskLabel,
-    presence: row.arrivedAt != null && row.leftAt == null ? "in" : "off",
+    presence: row.arrivedAt != null && row.leftAt == null ? (row.away == null ? "in" : "out") : "off",
     late: row.arrivedAt != null && isLateArrival(new Date(row.arrivedAt)),
   }));
 }

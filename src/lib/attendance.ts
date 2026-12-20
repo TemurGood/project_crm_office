@@ -5,14 +5,23 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 
 import { getDb } from "@/db";
-import { attendance, desks, employees } from "@/db/schema";
+import { attendance, clients, desks, employees, outings, positions, requests } from "@/db/schema";
 import { isLateArrival, workDate } from "@/lib/day";
+import { OFFICE_POINT } from "@/lib/office-point";
+import type { OutingReason } from "@/lib/public-types";
 import { getCurrentUser, type CurrentUser } from "@/lib/session";
 
 export type WorkDay = {
   arrivedAt: number;
   leftAt: number | null;
+  away: number | null;
   late: boolean;
+  reason: OutingReason | null;
+};
+
+export type FieldRequest = {
+  id: string;
+  clientName: string;
 };
 
 export type OwnDesk = {
@@ -37,11 +46,32 @@ export async function todayFor(employeeId: string): Promise<WorkDay | null> {
     .where(and(eq(attendance.employeeId, employeeId), eq(attendance.workDate, workDate(new Date()))))
     .get();
   if (!row) return null;
+  const openOuting = db
+    .select({ reason: outings.reason, endedAt: outings.endedAt })
+    .from(outings)
+    .where(and(eq(outings.employeeId, employeeId), eq(outings.workDate, row.workDate)))
+    .all()
+    .find((item) => item.endedAt == null);
+
   return {
     arrivedAt: row.arrivedAt,
     leftAt: row.leftAt,
+    away: row.away,
     late: isLateArrival(new Date(row.arrivedAt)),
+    reason: row.away == null ? null : (openOuting?.reason ?? "personal"),
   };
+}
+
+export async function fieldRequests(employeeId: string): Promise<FieldRequest[]> {
+  const db = await getDb();
+  return db
+    .select({ id: requests.id, clientName: clients.name, status: requests.status })
+    .from(requests)
+    .innerJoin(clients, eq(requests.clientId, clients.id))
+    .where(eq(requests.assigneeId, employeeId))
+    .all()
+    .filter((row) => row.status !== "done")
+    .map((row) => ({ id: row.id, clientName: row.clientName }));
 }
 
 export async function ownDesk(deskId: string | null): Promise<OwnDesk> {
@@ -88,7 +118,110 @@ export async function markLeft(employeeId: string) {
     .get();
   if (!existing || existing.leftAt != null) return;
 
-  db.update(attendance).set({ leftAt: now.getTime() }).where(eq(attendance.id, existing.id)).run();
+  const stamp = now.getTime();
+  db.update(attendance).set({ leftAt: stamp, away: null }).where(eq(attendance.id, existing.id)).run();
+  closeOpenOuting(db, employeeId, workDate(now), stamp);
+  db.delete(positions).where(eq(positions.employeeId, employeeId)).run();
+}
+
+function closeOpenOuting(
+  db: Awaited<ReturnType<typeof getDb>>,
+  employeeId: string,
+  day: string,
+  endedAt: number,
+) {
+  const open = db
+    .select({ id: outings.id, endedAt: outings.endedAt })
+    .from(outings)
+    .where(and(eq(outings.employeeId, employeeId), eq(outings.workDate, day)))
+    .all()
+    .find((row) => row.endedAt == null);
+  if (open) db.update(outings).set({ endedAt }).where(eq(outings.id, open.id)).run();
+}
+
+function isReason(value: string): value is OutingReason {
+  return value === "lunch" || value === "field" || value === "personal";
+}
+
+export async function leaveOffice(employeeId: string, reasonRaw: string, requestIdRaw: string) {
+  await connection();
+  if (!isReason(reasonRaw)) return;
+  const now = new Date();
+  const day = workDate(now);
+  const db = await getDb();
+  const current = db
+    .select()
+    .from(attendance)
+    .where(and(eq(attendance.employeeId, employeeId), eq(attendance.workDate, day)))
+    .get();
+  if (!current || current.leftAt != null || current.away != null) return;
+
+  let requestId: string | null = null;
+  if (reasonRaw === "field") {
+    requestId = requestIdRaw || null;
+    if (!requestId) return;
+    const request = db
+      .select({ id: requests.id, assigneeId: requests.assigneeId, status: requests.status })
+      .from(requests)
+      .where(eq(requests.id, requestId))
+      .get();
+    if (!request || request.assigneeId !== employeeId || request.status === "done") return;
+  }
+
+  const stamp = now.getTime();
+  db.update(attendance).set({ away: stamp }).where(eq(attendance.id, current.id)).run();
+  db.insert(outings)
+    .values({
+      id: crypto.randomUUID(),
+      employeeId,
+      workDate: day,
+      startedAt: stamp,
+      endedAt: null,
+      reason: reasonRaw,
+      requestId,
+    })
+    .run();
+  db.insert(positions)
+    .values({
+      employeeId,
+      place: "city",
+      x: null,
+      y: null,
+      latitude: OFFICE_POINT.latitude,
+      longitude: OFFICE_POINT.longitude,
+      source: "sensor",
+      updatedAt: stamp,
+    })
+    .onConflictDoUpdate({
+      target: positions.employeeId,
+      set: {
+        place: "city",
+        x: null,
+        y: null,
+        latitude: OFFICE_POINT.latitude,
+        longitude: OFFICE_POINT.longitude,
+        source: "sensor",
+        updatedAt: stamp,
+      },
+    })
+    .run();
+}
+
+export async function returnOffice(employeeId: string) {
+  await connection();
+  const now = new Date();
+  const day = workDate(now);
+  const db = await getDb();
+  const current = db
+    .select()
+    .from(attendance)
+    .where(and(eq(attendance.employeeId, employeeId), eq(attendance.workDate, day)))
+    .get();
+  if (!current || current.leftAt != null || current.away == null) return;
+
+  db.update(attendance).set({ away: null }).where(eq(attendance.id, current.id)).run();
+  closeOpenOuting(db, employeeId, day, now.getTime());
+  db.delete(positions).where(eq(positions.employeeId, employeeId)).run();
 }
 
 export async function missingAfterGrace(): Promise<{ ready: boolean; people: MissingPerson[] }> {

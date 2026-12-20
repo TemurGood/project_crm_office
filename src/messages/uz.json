@@ -36,6 +36,7 @@
     "forbidden": "Buni faqat admin qila oladi",
     "presenceOff": "Ishda emas",
     "presenceIn": "Ofisda",
+    "presenceOut": "Ofisdan tashqarida",
     "late": "Kechikish"
   },
   "nav": {
@@ -44,6 +45,7 @@
     "clients": "Mijozlar",
     "requests": "Arizalar",
     "office": "Ofis rejasi",
+    "map": "Shahar xaritasida",
     "reports": "Hisobotlar"
   },
   "clients": {
@@ -133,7 +135,27 @@
     "mapTitle": "Hozir ofisda kim bor",
     "mapEmpty": "Hozir ofisda hech kim yo'q",
     "mapNoSpot": "Joy ko'rsatilmagan",
-    "mapLastMark": "Oxirgi belgi"
+    "mapLastMark": "Oxirgi belgi",
+    "lunch": "Tushlik",
+    "field": "Ariza bo'yicha chiqish",
+    "personal": "Shaxsiy",
+    "leave": "Ofisdan chiqish",
+    "returnOffice": "Ofisga qaytish",
+    "pickRequest": "Ariza",
+    "noField": "Chiqish uchun ochiq ariza yo'q",
+    "outside": "Ofisdan tashqarida"
+  },
+  "cityMap": {
+    "title": "Shahar xaritasida",
+    "lead": "Ofis, ochiq arizalar va chiqqan, lekin kunini hali yopmagan xodimlar.",
+    "empty": "Hozir ofisdan tashqarida hech kim yo'q",
+    "office": "Ofis",
+    "request": "Ariza",
+    "leftAt": "Chiqdi",
+    "lunch": "Tushlik",
+    "field": "Ariza bo'yicha chiqish",
+    "personal": "Shaxsiy",
+    "fieldRequest": "ariza"
   },
   "reports": {
     "title": "Hisobotlar",

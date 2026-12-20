@@ -2,7 +2,13 @@
 
 import { motion, useReducedMotion } from "motion/react";
 
-import { finishWork, markArrival } from "@/actions/attendance";
+import { finishWork, markArrival, markLeave, markReturn } from "@/actions/attendance";
+import type { OutingReason } from "@/lib/public-types";
+
+type FieldRequest = {
+  id: string;
+  clientName: string;
+};
 
 type Copy = {
   arrive: string;
@@ -20,15 +26,25 @@ type Copy = {
   missingEmpty: string;
   tooEarly: string;
   deskPrefix: string;
+  lunch: string;
+  field: string;
+  personal: string;
+  leave: string;
+  returnOffice: string;
+  pickRequest: string;
+  noField: string;
+  outside: string;
 };
 
 export type DayView = {
-  phase: "waiting" | "here" | "done";
+  phase: "waiting" | "here" | "away" | "done";
   deskLabel: string | null;
   computerLabel: string | null;
   arrived: string | null;
   left: string | null;
   late: boolean;
+  reason: OutingReason | null;
+  requests: FieldRequest[];
 };
 
 export type MissingView = {
@@ -91,12 +107,68 @@ export function EmployeeDay({ day, copy }: { day: DayView; copy: Copy }) {
           ) : null}
           <p className={day.late ? "text-persimmon" : "text-moss"}>{day.late ? copy.late : copy.onTime}</p>
           {day.phase === "done" ? <p className="text-ink/60">{copy.closed}</p> : null}
+          {day.phase === "away" ? (
+            <div className="space-y-3 pt-3">
+              <p className="text-persimmon">
+                {copy.outside}
+                {day.reason === "lunch"
+                  ? ` · ${copy.lunch}`
+                  : day.reason === "field"
+                    ? ` · ${copy.field}`
+                    : day.reason === "personal"
+                      ? ` · ${copy.personal}`
+                      : ""}
+              </p>
+              <form action={markReturn}>
+                <button type="submit" className="rounded-full bg-moss-deep px-5 py-2.5 text-sm text-paper">
+                  {copy.returnOffice}
+                </button>
+              </form>
+            </div>
+          ) : null}
           {day.phase === "here" ? (
-            <form action={finishWork} className="pt-3">
-              <button type="submit" className="rounded-full bg-persimmon px-5 py-2.5 text-sm text-white">
-                {copy.finish}
-              </button>
-            </form>
+            <div className="space-y-3 pt-3">
+              <p className="text-ink/70">{copy.leave}</p>
+              <div className="flex flex-wrap gap-2">
+                <form action={markLeave}>
+                  <input type="hidden" name="reason" value="lunch" />
+                  <button type="submit" className="rounded-full border border-line px-4 py-2 text-sm">
+                    {copy.lunch}
+                  </button>
+                </form>
+                <form action={markLeave}>
+                  <input type="hidden" name="reason" value="personal" />
+                  <button type="submit" className="rounded-full border border-line px-4 py-2 text-sm">
+                    {copy.personal}
+                  </button>
+                </form>
+              </div>
+              {day.requests.length > 0 ? (
+                <form action={markLeave} className="space-y-2">
+                  <input type="hidden" name="reason" value="field" />
+                  <label className="block text-sm">
+                    <span className="text-ink/70">{copy.pickRequest}</span>
+                    <select name="requestId" required className="mt-1 w-full rounded-2xl border border-line bg-white px-3 py-2">
+                      {day.requests.map((request) => (
+                        <option key={request.id} value={request.id}>
+                          {request.clientName}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button type="submit" className="rounded-full border border-line px-4 py-2 text-sm">
+                    {copy.field}
+                  </button>
+                </form>
+              ) : (
+                <p className="text-ink/60">{copy.noField}</p>
+              )}
+              <form action={finishWork}>
+                <button type="submit" className="rounded-full bg-persimmon px-5 py-2.5 text-sm text-white">
+                  {copy.finish}
+                </button>
+              </form>
+            </div>
           ) : null}
         </div>
       )}
